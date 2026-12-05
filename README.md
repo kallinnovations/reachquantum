@@ -1,7 +1,7 @@
 # Reach Quantum
 
-**A web browser with its own engine.** Reach Quantum draws every page with an engine written from
-scratch by Kall Innovations. It is not built on Chromium, WebKit or Gecko.
+**A web browser with its own engine.** Reach Quantum draws every page with its own engine, built by
+Kall Innovations. It is not built on Chromium, WebKit or Gecko.
 
 - **Downloads:** the [Releases](../../releases) page on this repository
 - **Report a problem or a site that looks wrong:** [Issues](../../issues)

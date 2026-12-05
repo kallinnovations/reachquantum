@@ -65,8 +65,8 @@ do not agree, do not use the Software.
 
 7. TRADEMARKS AND PATENTS
 
-   "Reach Quantum", "Reach" and "Kall Innovations" are trademarks of Kall
-   Innovations. This licence grants no right to use them. Other names and marks
+   "Reach Quantum" and "Kall Innovations" are trademarks of Kall Innovations.
+   This licence grants no right to use them. Other names and marks
    that appear in the Software or on websites you visit belong to their owners.
 
    Patent pending. Aspects of the Software are the subject of one or more pending
