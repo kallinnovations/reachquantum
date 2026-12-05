@@ -1,0 +1,105 @@
+KALL INNOVATIONS REACH QUANTUM LICENCE (PERSONAL HOME USE)
+Version 1.0, 5 December 2026
+
+This licence covers the Reach Quantum web browser distributed by Kall Innovations,
+LLC ("Kall Innovations"): the application, its installers and packages, the fonts
+and other files bundled with it, its documentation, and every other file in the
+download this licence accompanies (together, the "Software").
+
+By downloading, installing or using the Software you agree to these terms. If you
+do not agree, do not use the Software.
+
+1. WHAT YOU MAY DO
+
+   Kall Innovations grants you, as an individual, a free, non-exclusive,
+   non-transferable licence to install and use the Software for Personal Home Use
+   on computers and devices that you own or control.
+
+   "Personal Home Use" means use by an individual for personal, family or
+   household purposes. It does not include use by, for or on behalf of any
+   business, employer, government body, school, university, charity or other
+   organisation, use in the course of any work or trade, or use on equipment that
+   such an organisation owns or manages.
+
+2. ALL OTHER USE NEEDS A SEPARATE LICENCE
+
+   Any use that is not Personal Home Use, including any commercial, professional,
+   organisational, educational-institution or government use, requires a separate
+   written licence from Kall Innovations.
+
+3. PRE-RELEASE SOFTWARE
+
+   The Software is an alpha release. It may contain errors, may display some
+   websites incorrectly or not at all, and may change or stop working between
+   versions. Do not rely on it as your only browser, and keep your important data
+   backed up. Kall Innovations may end the alpha programme, or require you to move
+   to a later version, at any time.
+
+4. WHAT YOU MAY NOT DO
+
+   You may not:
+   (a) copy, redistribute, sell, rent, lease, sublicense or host the Software for
+       others, or make it available for download anywhere other than the official
+       Kall Innovations release pages;
+   (b) modify, adapt, translate or create derivative works of the Software;
+   (c) reverse engineer, decompile or disassemble the Software, or otherwise
+       attempt to derive its source code, except to the extent that applicable law
+       expressly permits despite this restriction;
+   (d) remove or alter any copyright, trademark or third-party notice; or
+   (e) use the Software, or any part of it, to build or offer a product or service
+       that competes with it.
+
+5. FEEDBACK
+
+   If you send Kall Innovations bug reports, suggestions or other feedback,
+   through the issue tracker or otherwise, you agree that Kall Innovations may use
+   it for any purpose, without payment or obligation to you.
+
+6. THIRD-PARTY COMPONENTS
+
+   The Software includes components from other authors, each under its own
+   licence, listed with their notices in the THIRD-PARTY-NOTICES.txt file that
+   accompanies the Software. Those licences govern those components and their
+   notices must be preserved. Nothing in this licence restricts rights those
+   licences grant.
+
+7. TRADEMARKS
+
+   "Reach Quantum", "Reach" and "Kall Innovations" are trademarks of Kall
+   Innovations. This licence grants no right to use them. Other names and marks
+   that appear in the Software or on websites you visit belong to their owners.
+
+8. EXPORT
+
+   The Software contains encryption. You agree to comply with all export and
+   import laws and regulations that apply to your use of it.
+
+9. NO WARRANTY
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+
+10. LIMITATION OF LIABILITY
+
+   TO THE FULLEST EXTENT PERMITTED BY LAW, KALL INNOVATIONS SHALL NOT BE LIABLE FOR
+   ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR EXEMPLARY DAMAGES,
+   INCLUDING LOSS OF DATA, ARISING FROM THE USE OF OR INABILITY TO USE THE
+   SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+11. TERM
+
+   This licence continues until you breach it, or until Kall Innovations ends the
+   alpha programme, at which point it ends automatically and you must stop using
+   and delete the Software. Sections 5, 6, 9 and 10 survive. Kall Innovations may
+   publish later versions of the Software under different terms; this licence
+   continues to govern the version it accompanies.
+
+12. GENERAL
+
+   This licence is the entire agreement about the Software. If any part of it is
+   unenforceable, the rest remains in force. It is governed by the laws of the
+   jurisdiction in which Kall Innovations, LLC is organised, without regard to
+   conflict-of-law rules.
+
+Copyright (c) 2026 Kall Innovations, LLC. All rights reserved.

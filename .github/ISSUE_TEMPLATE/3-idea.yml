@@ -1,0 +1,12 @@
+name: An idea or a request
+description: Something you'd like Reach Quantum to do.
+title: "[Idea] "
+labels: ["idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Describe what you want to do and why. How another browser does it is helpful too.
+    validations:
+      required: true

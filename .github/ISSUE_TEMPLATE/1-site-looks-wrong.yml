@@ -1,0 +1,54 @@
+name: A site looks wrong or doesn't work
+description: A page shows blank, missing pictures, a broken layout, or something on it doesn't respond.
+title: "[Site] "
+labels: ["site", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Issues are public: please don't include passwords, private messages or other personal information.
+  - type: input
+    id: url
+    attributes:
+      label: Page address
+      description: The full address of the page. If you had to sign in to see it, say so here instead of sharing private details.
+      placeholder: https://example.com/some/page
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What's wrong
+      description: What you saw, and what you expected to see (for example, how another browser shows it).
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here. A screenshot from another browser for comparison helps too.
+  - type: input
+    id: version
+    attributes:
+      label: Reach Quantum version
+      description: From About Reach Quantum.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux (Wayland)
+        - Linux (X11)
+        - iPhone or iPad
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: os_version
+    attributes:
+      label: Operating system version
+      placeholder: e.g. macOS 15.6, Windows 11 24H2, Ubuntu 26.04
