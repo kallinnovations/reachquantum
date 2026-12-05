@@ -50,5 +50,7 @@ Reach Quantum includes components from other authors under their own licences. T
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), and every release carries its own copy inside the
 app.
 
+Patent pending.
+
 © 2026 Kall Innovations, LLC. "Reach Quantum" and "Kall Innovations" are trademarks of
 Kall Innovations, LLC.
