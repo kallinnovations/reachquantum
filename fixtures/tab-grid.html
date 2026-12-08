@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: LicenseRef-KallInnovations-Proprietary -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Verification Tab — CSS Grid Cards</title>
+  <style>
+    body { margin: 0; padding: 24px; font-family: system-ui, sans-serif; background: #111827; color: #f9fafb; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+    .tile { background: #1f2937; border: 1px solid #374151; border-radius: 8px; padding: 16px; }
+    .tile h2 { margin: 0 0 6px 0; font-size: 15px; color: #60a5fa; }
+    .tile p { margin: 0; font-size: 13px; color: #d1d5db; }
+  </style>
+</head>
+<body>
+  <h1>CSS Grid &amp; Flex Static Verification</h1>
+  <div class="grid">
+    <div class="tile"><h2>Card 1</h2><p>Independent layout track A.</p></div>
+    <div class="tile"><h2>Card 2</h2><p>Independent layout track B.</p></div>
+    <div class="tile"><h2>Card 3</h2><p>Independent layout track C.</p></div>
+    <div class="tile"><h2>Card 4</h2><p>Row two left tile.</p></div>
+    <div class="tile"><h2>Card 5</h2><p>Row two center tile.</p></div>
+    <div class="tile"><h2>Card 6</h2><p>Row two right tile.</p></div>
+  </div>
+</body>
+</html>

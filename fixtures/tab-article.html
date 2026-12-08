@@ -1,0 +1,29 @@
+<!-- SPDX-License-Identifier: LicenseRef-KallInnovations-Proprietary -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Verification Tab — Long-Form Article</title>
+  <style>
+    body { margin: 0; padding: 32px; font-family: Georgia, serif; background: #faf9f6; color: #1c1917; line-height: 1.7; }
+    article { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 28px; margin-bottom: 8px; }
+    h2 { font-size: 20px; margin-top: 28px; border-bottom: 1px solid #d6d3d1; padding-bottom: 4px; }
+    blockquote { border-left: 3px solid #0284c7; margin: 16px 0; padding: 4px 16px; color: #44403c; }
+    code { font-family: monospace; background: #e7e5e4; padding: 2px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <article>
+    <h1>Deterministic Idle Execution in Headless Browsers</h1>
+    <p>This clean-room local fixture exercises multi-heading typography, blockquotes, and static article layout for idle CPU and memory verification.</p>
+    <h2>1. Event-Driven Wakeups</h2>
+    <p>When a page has no active timers, animations, or network transfers, the browser session parks on an OS blocking primitive rather than polling a spin loop.</p>
+    <blockquote>A quiet tab should consume zero CPU ticks after initial layout and paint settle.</blockquote>
+    <h2>2. Bounded Allocation</h2>
+    <p>Every script context runs inside a finite <code>GrantHeap</code> arena so runaway allocations fail closed without crashing sibling tabs.</p>
+    <h2>3. Verifiable Offline Snapshots</h2>
+    <p>Captured layout trees serialize into compact <code>.rqsp</code> binaries protected by SHA-256 digests and zlib compression.</p>
+  </article>
+</body>
+</html>

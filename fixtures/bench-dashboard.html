@@ -1,0 +1,189 @@
+<!-- SPDX-License-Identifier: LicenseRef-KallInnovations-Proprietary -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reach Quantum Verification Dashboard</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #38bdf8;
+      --ok: #3fb950;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 8px 0;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .metric { font-size: 28px; font-weight: 700; color: var(--text); }
+    .metric.ok { color: var(--ok); }
+    .main-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .bar-track {
+      height: 8px;
+      background: #21262d;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--accent);
+    }
+    footer {
+      margin-top: 24px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Reach Quantum — Local Verification Fixture</h1>
+    <span class="badge" id="status-badge">Initializing</span>
+  </header>
+
+  <section class="kpi-grid" aria-label="Headline Metrics">
+    <article class="card">
+      <h2>Engine Architecture</h2>
+      <div class="metric">Zero-C</div>
+    </article>
+    <article class="card">
+      <h2>Idle CPU Target</h2>
+      <div class="metric ok">0.0%</div>
+    </article>
+    <article class="card">
+      <h2>Post-Quantum TLS</h2>
+      <div class="metric">ML-KEM-768</div>
+    </article>
+    <article class="card">
+      <h2>Rendered Nodes</h2>
+      <div class="metric" id="node-count">0</div>
+    </article>
+  </section>
+
+  <main class="main-grid">
+    <section class="card">
+      <h2>Subsystem Matrix</h2>
+      <table>
+        <thead>
+          <tr><th>Subsystem</th><th>Memory Policy</th><th>Isolation</th><th>Readiness</th></tr>
+        </thead>
+        <tbody id="matrix-body">
+          <tr>
+            <td>Reach Script Engine</td>
+            <td>Grant-Heap Bounded</td>
+            <td>Zero Raw Pointers</td>
+            <td><div class="bar-track"><div class="bar-fill" style="width: 97%"></div></div></td>
+          </tr>
+          <tr>
+            <td>Reach Quantum Layout</td>
+            <td>no_std Alloc</td>
+            <td>Deterministic Boxes</td>
+            <td><div class="bar-track"><div class="bar-fill" style="width: 92%"></div></div></td>
+          </tr>
+          <tr>
+            <td>Cookie Vault (DVE1)</td>
+            <td>Zeroized Keys</td>
+            <td>XChaCha20-Poly1305</td>
+            <td><div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div></td>
+          </tr>
+          <tr>
+            <td>Headless MCP Bridge</td>
+            <td>Bounded JSON-RPC</td>
+            <td>Fail-Closed Grants</td>
+            <td><div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <aside class="card">
+      <h2>Verification Sparkline</h2>
+      <svg viewBox="0 0 240 80" width="240" height="80" role="img" aria-label="Latency trend">
+        <polyline fill="none" stroke="#38bdf8" stroke-width="2"
+          points="4,64 36,52 68,56 100,38 132,30 164,22 196,18 236,12" />
+        <circle cx="236" cy="12" r="4" fill="#3fb950" />
+      </svg>
+      <p id="script-summary">Waiting for script evaluation...</p>
+    </aside>
+  </main>
+
+  <footer>
+    Clean-room local benchmark fixture for Reach Quantum Self-Verification Pack. Zero external requests.
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+      var count = document.querySelectorAll('*').length;
+      var nodeEl = document.getElementById('node-count');
+      if (nodeEl) nodeEl.textContent = String(count);
+      var badge = document.getElementById('status-badge');
+      if (badge) badge.textContent = 'Ready';
+      var summary = document.getElementById('script-summary');
+      if (summary) summary.textContent = 'DOM hydrated locally (' + count + ' elements).';
+      window.__RQ_DASHBOARD_READY__ = true;
+    })();
+  </script>
+</body>
+</html>

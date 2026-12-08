@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: LicenseRef-KallInnovations-Proprietary -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Verification Tab — Interactive Form</title>
+  <style>
+    body { margin: 0; padding: 24px; font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+    form { max-width: 480px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 20px; }
+    label { display: block; margin-top: 12px; font-size: 13px; font-weight: 600; }
+    input, select, button { width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid #94a3b8; border-radius: 6px; font-size: 14px; }
+    button { margin-top: 16px; background: #0f172a; color: #fff; border: none; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Profile Preferences Fixture</h1>
+  <form id="verify-form" action="#submitted">
+    <label for="display-name">Display Label</label>
+    <input id="display-name" name="display_name" type="text" value="Local Verifier">
+    <label for="secret-field">Redacted Field Check</label>
+    <input id="secret-field" name="secret_field" type="password" value="synthetic-mask-demo">
+    <label for="exposure-mode">Snapshot Exposure</label>
+    <select id="exposure-mode" name="exposure_mode">
+      <option value="displayed">Displayed Only</option>
+      <option value="masked">Masked At Source</option>
+    </select>
+    <button id="save-btn" type="submit">Save Preferences</button>
+  </form>
+</body>
+</html>

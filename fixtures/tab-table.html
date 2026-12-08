@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: LicenseRef-KallInnovations-Proprietary -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Verification Tab — Data Table</title>
+  <style>
+    body { margin: 0; padding: 24px; font-family: system-ui, sans-serif; background: #ffffff; color: #111827; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+    th, td { border: 1px solid #d1d5db; padding: 8px 12px; text-align: left; }
+    thead { background: #f3f4f6; }
+    tbody tr:nth-child(even) { background: #f9fafb; }
+  </style>
+</head>
+<body>
+  <h1>Cryptographic Primitive Inventory</h1>
+  <table>
+    <thead>
+      <tr><th>Layer</th><th>Primitive</th><th>Key / Tag Size</th><th>Standard</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>TLS 1.3 Key Exchange</td><td>X25519MLKEM768</td><td>1184 B / 1088 B</td><td>IETF Hybrid PQ</td></tr>
+      <tr><td>Cookie Vault AEAD</td><td>XChaCha20-Poly1305</td><td>256-bit key, 192-bit nonce</td><td>DVE1 / IETF</td></tr>
+      <tr><td>Key Derivation</td><td>HKDF-SHA-256</td><td>256-bit derived key</td><td>RFC 5869</td></tr>
+      <tr><td>Recipe Signature (Classical)</td><td>Ed25519 Strict</td><td>64 B signature</td><td>RFC 8032</td></tr>
+      <tr><td>Recipe Signature (PQ)</td><td>SLH-DSA-SHA2-128s</td><td>7,856 B signature</td><td>NIST FIPS 205</td></tr>
+    </tbody>
+  </table>
+</body>
+</html>

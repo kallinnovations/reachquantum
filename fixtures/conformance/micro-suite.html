@@ -1,0 +1,191 @@
+<!-- SPDX-License-Identifier: LicenseRef-KallInnovations-Proprietary -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Reach Quantum Offline Conformance Micro-Suite (25 Tests)</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "@verify/math": "./noop-math.js"
+    }
+  }
+  </script>
+  <style>
+    :root { --accent-rgb: rgb(18, 52, 86); }
+    #flex-probe { display: flex; flex-direction: row; gap: 8px; color: var(--accent-rgb); }
+    #grid-probe { display: grid; grid-template-columns: 40px 60px; }
+  </style>
+</head>
+<body>
+  <div id="flex-probe" data-mode="alpha"><span class="item">A</span><span class="item">B</span></div>
+  <div id="grid-probe"><div>1</div><div>2</div></div>
+  <template id="tpl-probe"><p class="inert">Inside template</p></template>
+  <pre id="suite-output">running...</pre>
+  <script>
+    (function () {
+      'use strict';
+      var passed = 0;
+      var failed = [];
+      function check(name, fn) {
+        try {
+          if (fn()) {
+            passed++;
+          } else {
+            failed.push(name + ': returned false');
+          }
+        } catch (err) {
+          failed.push(name + ': threw ' + String(err));
+        }
+      }
+
+      // 1-16: Clean-room ES2024/2025 built-in & language conformance checks
+      check('object-groupby', function () {
+        var g = Object.groupBy([1, 2, 3, 4], function (n) { return n % 2 === 0 ? 'even' : 'odd'; });
+        return Object.getPrototypeOf(g) === null && g.even.length === 2 && g.odd[0] === 1;
+      });
+      check('object-fromentries', function () {
+        var o = Object.fromEntries([['a', 10], ['b', 20]]);
+        return o.a === 10 && o.b === 20;
+      });
+      check('object-hasown', function () {
+        var o = Object.create({ inherited: 1 });
+        o.own = 2;
+        return Object.hasOwn(o, 'own') === true && Object.hasOwn(o, 'inherited') === false;
+      });
+      check('object-freeze-seal', function () {
+        var o = Object.freeze({ x: 7 });
+        return Object.isFrozen(o) && Object.isSealed(o) && !Object.isExtensible(o);
+      });
+      check('object-tostringtag-getter', function () {
+        var o = {};
+        Object.defineProperty(o, Symbol.toStringTag, { get: function () { return 'VerifyTag'; } });
+        return Object.prototype.toString.call(o) === '[object VerifyTag]';
+      });
+      check('array-at-and-immutable-ops', function () {
+        var a = [3, 1, 2];
+        var s = a.toSorted(function (x, y) { return x - y; });
+        var r = a.toReversed();
+        var w = a.with(1, 9);
+        return a.at(-1) === 2 && s.join(',') === '1,2,3' && r.join(',') === '2,1,3' && w[1] === 9 && a[1] === 1;
+      });
+      check('array-tospliced-and-from', function () {
+        var a = [1, 2, 3, 4];
+        var b = a.toSpliced(1, 2, 99);
+        var c = Array.from('xyz');
+        return b.join(',') === '1,99,4' && a.length === 4 && c.join('-') === 'x-y-z';
+      });
+      check('string-normalize-and-wellformed', function () {
+        var composed = '\u00e9';
+        var decomposed = 'e\u0301';
+        return decomposed.normalize('NFC') === composed
+          && composed.normalize('NFD') === decomposed
+          && 'hello'.isWellFormed() === true;
+      });
+      check('string-replaceall-and-raw', function () {
+        var r = 'a-b-c'.replaceAll('-', ':');
+        var raw = String.raw({ raw: ['x', 'y'] }, 42);
+        return r === 'a:b:c' && raw === 'x42y';
+      });
+      check('string-final-sigma', function () {
+        return '\u039f\u0394\u039f\u03a3'.toLowerCase() === '\u03bf\u03b4\u03bf\u03c2';
+      });
+      check('regexp-named-groups-and-lookbehind', function () {
+        var m = /(?<=id=)(?<val>[0-9]+)/.exec('id=4096');
+        return m !== null && m.groups && m.groups.val === '4096';
+      });
+      check('regexp-unicode-and-escape', function () {
+        var re = /\p{ASCII_Hex_Digit}+/u;
+        return re.test('deadBEEF') === true && /[\p{Decimal_Number}]/v.test('7') === true;
+      });
+      check('map-set-iteration', function () {
+        var m = new Map([['k1', 1], ['k2', 2]]);
+        var s = new Set([10, 20, 10]);
+        var sum = 0;
+        m.forEach(function (v) { sum += v; });
+        return sum === 3 && s.size === 2 && s.has(20);
+      });
+      check('bigint-arithmetic', function () {
+        var x = 9007199254740993n + 7n;
+        return x === 9007199254741000n && typeof x === 'bigint';
+      });
+      check('proxy-get-and-ownkeys', function () {
+        var p = new Proxy({ a: 1 }, {
+          get: function (t, k) { return k in t ? t[k] * 10 : -1; }
+        });
+        return p.a === 10 && p.missing === -1;
+      });
+      check('json-roundtrip', function () {
+        var s = JSON.stringify({ n: 42, arr: [true, null, 'ok'] });
+        var p = JSON.parse(s);
+        return p.n === 42 && p.arr[0] === true && p.arr[1] === null && p.arr[2] === 'ok';
+      });
+
+      // 17-25: Clean-room DOM, CSSOM, Events, Template & Import Map checks
+      check('dom-query-selectors', function () {
+        var items = document.querySelectorAll('#flex-probe .item');
+        return items.length === 2 && items[0].textContent === 'A' && items[1].textContent === 'B';
+      });
+      check('dom-create-append-remove', function () {
+        var el = document.createElement('div');
+        el.id = 'ephemeral-node';
+        el.textContent = 'created';
+        document.body.appendChild(el);
+        var found = document.getElementById('ephemeral-node') === el;
+        document.body.removeChild(el);
+        return found && document.getElementById('ephemeral-node') === null;
+      });
+      check('dom-classlist', function () {
+        var el = document.createElement('span');
+        el.classList.add('one', 'two');
+        el.classList.remove('one');
+        el.classList.toggle('three');
+        return !el.classList.contains('one') && el.classList.contains('two') && el.classList.contains('three');
+      });
+      check('dom-dataset-and-attrs', function () {
+        var probe = document.getElementById('flex-probe');
+        return probe && probe.getAttribute('data-mode') === 'alpha';
+      });
+      check('dom-custom-event-bubble', function () {
+        var parent = document.createElement('div');
+        var child = document.createElement('span');
+        parent.appendChild(child);
+        document.body.appendChild(parent);
+        var seen = '';
+        parent.addEventListener('rq-verify', function (ev) { seen = ev.type; });
+        var ev = new Event('rq-verify', { bubbles: true });
+        child.dispatchEvent(ev);
+        document.body.removeChild(parent);
+        return seen === 'rq-verify';
+      });
+      check('cssom-computed-flex', function () {
+        var probe = document.getElementById('flex-probe');
+        var cs = window.getComputedStyle ? window.getComputedStyle(probe) : null;
+        return cs !== null && cs.display === 'flex';
+      });
+      check('cssom-computed-grid', function () {
+        var probe = document.getElementById('grid-probe');
+        var cs = window.getComputedStyle ? window.getComputedStyle(probe) : null;
+        return cs !== null && cs.display === 'grid';
+      });
+      check('html-template-element', function () {
+        var tpl = document.getElementById('tpl-probe');
+        return tpl !== null && tpl.tagName === 'TEMPLATE' && document.querySelector('.inert') === null;
+      });
+      check('html-importmap-script-tag', function () {
+        var im = document.querySelector('script[type="importmap"]');
+        if (!im) return false;
+        var parsed = JSON.parse(im.textContent);
+        return parsed && parsed.imports && parsed.imports['@verify/math'] === './noop-math.js';
+      });
+
+      var total = passed + failed.length;
+      var summary = 'RQ_MICRO_SUITE ' + passed + '/' + total + (failed.length ? ' FAIL:' + failed.join('; ') : ' PASS');
+      window.__RQ_SUITE_RESULT__ = { passed: passed, total: total, failed: failed, summary: summary };
+      var out = document.getElementById('suite-output');
+      if (out) out.textContent = summary;
+      console.log(summary);
+    })();
+  </script>
+</body>
+</html>
