@@ -113,7 +113,7 @@ Exposes fine-grained control across tabs, storage, diagnostics, and capture:
 
 ## Verifying MCP Containment From the Shell
 
-You can test the JSON-RPC 2.0 `stdio` loop directly from a terminal (see `examples/02-mcp-agent-session.sh` in the verification pack):
+You can test the JSON-RPC 2.0 `stdio` loop directly from a terminal:
 
 ```bash
 printf '%s\n%s\n%s\n' \

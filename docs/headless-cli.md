@@ -112,6 +112,7 @@ All actions travel through the browser's real hit-testing, focus, and keyboard/p
 reach-quantum --profile work act click <ref>
 reach-quantum --profile work act hover <ref>
 reach-quantum --profile work act type <ref> "search query"
+reach-quantum --profile work act fill <ref> "search query"
 reach-quantum --profile work act select <ref> "option-value"
 reach-quantum --profile work act press Enter [<ref>]
 reach-quantum --profile work act scroll 400               # Scroll vertically by delta pixels

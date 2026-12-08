@@ -180,11 +180,11 @@ On battery life: Apple's public *"Switch to Safari"* campaign on macOS highlight
 
 Reach Quantum's **Midnight Glass** interface (paired with an automatic **Daylight** light mode) is drawn directly as a hardware-accelerated GPU scene with zero HTML/CSS/Electron UI overhead:
 
-- **Bottom Swoop Rail and Hanging Tabs:** Desktop windows keep the top of the viewport clear for reading, placing navigation controls and the post-quantum address bar inside a centered glass pill near the bottom edge with full-title ruled-curve tabs hanging cleanly below it (adapting automatically to a two-row thumb layout on phones).
+- **Bottom Swoop Rail and Hanging Tabs:** Desktop and mobile windows keep the top of the viewport clear for reading, placing navigation controls and the post-quantum address bar inside a centered floating glass pill near the bottom edge with full-title ruled-curve tabs hanging cleanly below it (lifted above the OS home-indicator gesture zone on phones).
 - **Arc View (The Fan):** Opening the Fan raises tabs as upright pills riding a curved arc that bows inward from the window edge (right edge on desktop, thumb-side left edge on phones). Selecting or scrolling along the arc opens a live, aspect-accurate page preview card beside the pill with real per-tab CPU and memory telemetry (`0.0% CPU · 1.8 MiB`).
 - **Card Cascades (The Deck):** Opening the Deck arranges tabs by group into side-by-side window card cascades, displaying a live header rollup of total open tabs, sleeping tabs at `0.0%` CPU, and aggregate memory usage, with an instant filter bar at the foot.
 - **Instant Fork Tabs (`Cmd/Ctrl+Shift+F`):** Forks any tab into an isolated sibling branch (`Fork #1`, `Fork #2`) with a deep-cloned in-memory cookie jar and private cache. Closing the forked tab drops its state in `O(1)` without touching the parent session.
-- **Semantic Scroll Fader and Pre-Commit Intent Cards:** The viewport scroll fader places tick marks at document headings and cited passages, while any state-changing AI agent form submission pauses on a 3-line Pre-Commit Intent Diff Card above the rail (`Return` to confirm, `Esc` to cancel, displaying stored credentials only as redacted vault handles).
+- **Semantic Scroll Fader:** The viewport scroll fader straddles the window edge with zero opaque scrollbar gutter and places subtle tick marks at document headings for fast long-article navigation.
 
 #### Desktop: Arc View (The Fan) and Card Cascades (The Deck)
 

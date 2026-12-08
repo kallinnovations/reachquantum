@@ -19,7 +19,7 @@ In the interactive Reach Quantum desktop app, press **`Cmd+Shift+S`** on macOS (
 
 ## CLI Usage (`snapshot-file`)
 
-You can create, verify, inspect, and render `.rqsp` files directly from the command line without a running daemon (see `examples/03-offline-rqsp-snapshot.sh` in the verification pack).
+You can create, verify, inspect, and render `.rqsp` files directly from the command line without a running daemon.
 
 ### Saving a Snapshot
 
