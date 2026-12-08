@@ -80,17 +80,17 @@ Many experimental engines report pass rates over curated subsets of specificatio
 
 ### Official Web Platform Tests (`wpt.fyi` Full Corpus)
 
-- **Full-corpus unfiltered score:** **`2,071,054 / 2,275,702` subtests passed (`91.01%`)** across all **127,969** upstream WPT test files.
-- **Stability under adversarial edge cases:** **`0` process crashes** and **`0` hangs** across the entire 2.27-million-subtest run.
+- **Full-corpus unfiltered score:** **`2,071,317 / 2,275,702` subtests passed (`91.02%`)** across all **127,969** upstream WPT test files.
+- **Stability under adversarial edge cases:** **`0` hangs** across the entire 2.27-million-subtest run (`1` offscreen-canvas worker crash on `2d.gradient.interpolate.zerosize.strokeText.worker.html`).
 
 | WPT Subtree | Reach Quantum Score | Upstream `wpt.fyi` Context |
 | :--- | :--- | :--- |
-| **Full WPT Corpus (127,969 tests)** | **`2,071,054 / 2,275,702` (`91.01%`)** | `0` crashes, `0` hangs |
+| **Full WPT Corpus (127,969 tests)** | **`2,071,317 / 2,275,702` (`91.02%`)** | `0` hangs (`1` offscreen-canvas worker crash) |
 | **`WebCryptoAPI`** | **`70,407 / 70,802` (`99.4%`)** | Ahead of Ladybird (`67,145`), Chrome (`55,952`), Firefox (`52,508`), and Safari (`47,878`) |
 | **`wasm`** | **`191,608 / 192,213` (`99.7%`)** | `+3,675` subtests ahead of Safari, running 100% interpreted under `W^X` |
 | **`cookies`** | **`82.8%`** | RFC 6265bis encrypted jar, ahead of Safari |
-| **`domparsing`** | **`2,077 / 3,757` (`55.3%`)** | Ahead of Ladybird and `>2.4x` Firefox and Safari |
-| **7 Combined Security Subtrees** | **`90,063 / 101,517` (`88.72%`)** | `WebCryptoAPI`, `cookies`, `cors`, `referrer-policy`, `mixed-content`, `content-security-policy`, `fetch` |
+| **`domparsing`** | **`2,181 / 3,757` (`58.1%`)** | Ahead of Ladybird (`2,067`) and `>2.5x` Firefox (`867`) and Safari (`806`) |
+| **7 Combined Security Subtrees** | **`90,090 / 101,517` (`88.74%`)** | `WebCryptoAPI`, `cookies`, `cors`, `referrer-policy`, `mixed-content`, `content-security-policy`, `fetch` |
 
 ### Unmodified Speedometer 3.1 (Apple M4, Zero-JIT)
 
