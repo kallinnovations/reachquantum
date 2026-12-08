@@ -8,10 +8,10 @@ Measured on Apple M4 using `./verify.sh --vs-chrome` across identical local HTML
 
 | Metric | Reach Quantum | Google Chrome 158 | Ratio |
 | :--- | :--- | :--- | :--- |
-| Application binary size | `35.3 MB` | `1,493.3 MB` | `42.3x` smaller |
-| Cold startup time | `222 ms` | `464 ms` | `2.09x` faster |
+| Application binary size | `36.3 MB` | `1,493.3 MB` | `41.1x` smaller |
+| Cold startup time | `222 ms` | `451 ms` | `2.03x` faster |
 | Single-tab RSS (JS dashboard active) | `31.4 MiB` | Multi-process baseline | Low cold footprint |
-| 5-tab total process-tree RSS | `42.8 MiB` | `861.6 MiB` (10 processes) | `20.1x` lower RSS |
+| 5-tab total process-tree RSS | `43.0 MiB` | `861.2 MiB` (10 processes) | `20.0x` lower RSS |
 | 10-second idle CPU (5 tabs open) | `0.0%` (`0 ms`) | Periodic background wakeups | Zero idle wakeups |
 
 ### Fair Comparison Methodology
@@ -26,7 +26,7 @@ When `--vs-chrome` (or `-VsChrome` on Windows) is enabled, the verification harn
 
 Browser background wakeups (timers, telemetry ticks, garbage-collection sweeps, and animated UI polling) prevent modern CPUs from entering deep package sleep states. On macOS, Apple's public *"Switch to Safari"* benchmark campaign highlights the real-world battery impact of browser efficiency, citing up to 5 extra hours of wireless 1080p video streaming battery life in Safari compared to Chrome on MacBook Air.
 
-We do not extrapolate unmeasured video-playback hour estimates from synthetic tests. Instead, Reach Quantum enforces a strict zero-work idle invariant that you can measure directly on your hardware in 10 seconds via Proof `02-zero-idle-cpu`: when 5 open tabs are at rest with no pending network bytes, script timers, or active animations, the entire Reach Quantum process tree consumes **`0.0%` (`0 ms`) CPU** with zero background wakeups alongside **`42.8 MiB`** of total RAM on Apple M4.
+We do not extrapolate unmeasured video-playback hour estimates from synthetic tests. Instead, Reach Quantum enforces a strict zero-work idle invariant that you can measure directly on your hardware in 10 seconds via Proof `02-zero-idle-cpu`: when 5 open tabs are at rest with no pending network bytes, script timers, or active animations, the entire Reach Quantum process tree consumes **`0.0%` (`0 ms`) CPU** with zero background wakeups alongside **`43.0 MiB`** of total RAM on Apple M4.
 
 ## 2. Running the Local Self-Verification Pack
 
@@ -71,12 +71,12 @@ Many experimental engines report pass rates over curated subsets of specificatio
 
 ### Official ECMAScript Conformance (`tc39/test262`)
 
-- **Unfiltered score:** **`52,984 / 53,795` (`98.49%`)** executed in Reach Quantum's zero-JIT Rust bytecode VM.
+- **Unfiltered score:** **`52,988 / 53,795` (`98.50%`)** executed in Reach Quantum's zero-JIT Rust bytecode VM.
 - **Reference full-suite comparisons:** Firefox (SpiderMonkey) ~`97.7%`, Chrome (V8) ~`97.2%`, Safari (JavaScriptCore) ~`97.0%`.
-- **Exact accounting of all `811` non-passing tests:**
-  1. **`615` intentional security refusals (`SharedArrayBuffer` and `Atomics`):** Disabled by policy to eliminate shared-memory high-resolution side-channel timers. Across the `53,180` applicable tests, Reach Quantum passes **`99.63%`**.
-  2. **`115` unfinalized `staging/` tests:** Draft proposals not yet part of the finalized ECMAScript specification.
-  3. **`81` genuine specification gaps:** Remaining edge cases across finalized ECMAScript, ECMA-402 (`Intl`), and AnnexB tests, yielding a **`99.84%`** pass rate across finalized applicable specifications.
+- **Exact accounting of all `807` non-passing tests:**
+  1. **`615` intentional security refusals (`SharedArrayBuffer` and `Atomics`):** Disabled by policy to eliminate shared-memory high-resolution side-channel timers. Across the `53,180` applicable tests, Reach Quantum passes **`99.64%`**.
+  2. **`112` unfinalized `staging/` tests:** Draft proposals not yet part of the finalized ECMAScript specification.
+  3. **`80` genuine specification gaps:** Remaining edge cases across finalized ECMAScript, ECMA-402 (`Intl`), and AnnexB tests, yielding a **`99.85%`** pass rate across finalized applicable specifications.
 
 ### Official Web Platform Tests (`wpt.fyi` Full Corpus)
 
@@ -94,8 +94,8 @@ Many experimental engines report pass rates over curated subsets of specificatio
 
 ### Unmodified Speedometer 3.1 (Apple M4, Zero-JIT)
 
-- **Official iframe runner (`0` patches to upstream Speedometer 3.1):** **`16 / 20`** suites complete with `0` JavaScript errors (`2,179.9 ms` 16-suite geometric mean, no-JIT score **`0.46`**).
-- **Trade-off context:** Reach Quantum deliberately omits a JIT compiler to preserve strict `W^X` (`0` `RWX` pages), `222 ms` cold startup, and `20.1x` lower memory footprint. Compute-heavy tight-loop JS benchmarks run slower than multi-tier C++/assembly JITs such as V8, and ongoing zero-JIT bytecode VM and DOM-bridge optimizations continue in each alpha release.
+- **Official iframe runner (`0` patches to upstream Speedometer 3.1):** **`16 / 20`** suites complete (**`15 / 20`** with `0` JavaScript errors; `1,395.4 ms` 15-suite geometric mean, no-JIT score **`0.72`** — `3.12x` faster than early alpha).
+- **Trade-off context:** Reach Quantum deliberately omits a JIT compiler to preserve strict `W^X` (`0` `RWX` pages), `222 ms` cold startup, and `20.0x` lower memory footprint. Compute-heavy tight-loop JS benchmarks run slower than multi-tier C++/assembly JITs such as V8, and ongoing zero-JIT bytecode VM and DOM-bridge optimizations continue in each alpha release.
 
 ## 4. Cryptographic Test Vector Verification
 

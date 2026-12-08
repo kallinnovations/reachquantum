@@ -62,7 +62,8 @@ Memory safety in Rust is backed by mandatory OS kernel sandboxes so a logic bug 
 ## 4. Site Isolation and Side-Channel Mitigations
 
 - **Cross-origin `<iframe>` isolation:** Cross-origin child frames execute in dedicated OS content processes separate from the embedding top-level document. Host-enforced origin locks ensure a child frame process can only request storage or same-origin resources matching its locked origin, and `postMessage` payloads cross process boundaries exclusively as structured-clone data.
-- **Timing and speculative side-channel defenses:** `SharedArrayBuffer` and `Atomics` are intentionally disabled (accounting for `615` of the `811` non-passing Test262 cases) so untrusted scripts cannot construct nanosecond shared-memory timers, and script-accessible clocks (`performance.now()`, `Date.now()`) are quantized.
+- **Timing and speculative side-channel defenses:** `SharedArrayBuffer` and `Atomics` are intentionally disabled (accounting for `615` of the `807` non-passing Test262 cases) so untrusted scripts cannot construct nanosecond shared-memory timers, and script-accessible clocks (`performance.now()`, `Date.now()`) are quantized.
+- **Partitioned, zero-idle Service Workers:** Service Workers enforce strict Secure Context (`https://` / `localhost`) origin matching, third-party `(top-site, origin)` storage-key partitioning, isolated RAM-only workers for Private Windows and Fork Tabs, and automatic idle shutdown (`0` live workers, `0 B` resident worker heap, `0.0%` idle CPU) when no events are active.
 - **Instant isolated tab branching (Fork Tabs and Private Windows):** Private windows (`--private`) keep cookies, `Cache Storage`, and `IndexedDB` strictly in RAM (`0` bytes written to disk). Manual Fork Tabs (`Cmd/Ctrl+Shift+F`) clone a tab into an isolated memory cookie jar and private cache namespace so parallel logins or workflows never cross-contaminate credentials.
 
 ## 5. Post-Quantum Transport and Encrypted Vault Storage
