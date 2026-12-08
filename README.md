@@ -146,6 +146,10 @@ Reach Quantum compiles natively for iOS on Apple's four-process BrowserEngineKit
 
 The iOS build is ready for Apple BrowserEngineKit entitlement review, targeting Japan first under the Mobile Software Competition Act (MSCA) and the European Union under the Digital Markets Act (DMA).
 
+<p align="center">
+  <img src="./docs/assets/ios-jp-page.png" width="320" alt="Reach Quantum rendering Japanese Wikipedia live on iOS 27 with the bottom Midnight Glass Swoop Rail" />
+</p>
+
 ### Architectural Comparison on iOS
 
 | Property | Reach Quantum (Default) | Safari (Default) | Safari (Lockdown Mode) |
