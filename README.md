@@ -1,56 +1,241 @@
-# Reach Quantum
+# Reach Quantum (Public Alpha)
 
-**A web browser with its own engine.** Reach Quantum draws every page with its own engine, built by
-Kall Innovations. It is not built on Chromium, WebKit or Gecko.
+Reach Quantum™ is a free, closed-source independent web browser written clean-room in Rust by Kall Innovations. It is not a fork or wrapper around Chromium/Blink, WebKit, or Gecko, and it contains zero GPL, LGPL, or MPL code.
 
-- **Downloads:** the [Releases](../../releases) page on this repository
-- **Report a problem or a site that looks wrong:** [Issues](../../issues)
-- **Report a security problem:** privately, as described in [SECURITY.md](SECURITY.md)
+Kall Innovations originally needed a browser engine for our own upcoming products that met strict security, memory, and architectural standards no existing engine could satisfy. Building that engine from scratch in Rust to fit directly into our future product lineup gave us a rare opportunity to rethink what a daily-driver web browser can be: practical on real production websites while breaking new ground in memory-safe zero-JIT security, post-quantum cryptography, process containment, tab ergonomics, and native AI/CLI automation. Several upcoming capabilities remain unannounced, and core elements of the technology are patent pending.
 
-This repository holds the downloadable releases, issue tracking and licence notices only. The source
-is not published.
+### Why a Clean-Room Rust Browser Matters
 
-## This is an alpha
+According to Microsoft Security Response Center (MSRC) and Chromium security telemetry, roughly 70% of browser vulnerabilities are C and C++ memory-safety bugs (such as use-after-free, buffer overflows, and type confusion). Add JavaScript and WebAssembly JIT (just-in-time) compiler bugs and untrusted GPU shader compiler bugs, and those categories account for roughly 80% or more of serious browser exploits used in the wild.
 
-Reach Quantum is early, pre-release software. Many sites work well; some, especially sites that lean
-heavily on scripts, may show a blank page, missing pictures or a broken layout. When that happens,
-please open an issue with the page's address. Those reports are the most useful thing you can send us.
+Reach Quantum removes those vulnerability classes by architecture rather than chasing them patch by patch:
 
-Expect changes between releases. Keep anything important backed up, and keep another browser
-installed alongside it.
+- **Four isolated processes and zero C/C++ content decoders:** Every window runs across separated Host, Network, Render, and per-tab Content processes communicating over **DOBJ format** (Reach Quantum's compact, schema-verified binary inter-process protocol). The HTML5 parser, CSS cascade and layout engines, image/font/SVG decoders, **Reach Script™** (our clean-room Rust JavaScript engine), WebAssembly runtime, QUIC/HTTP/3 transport, and encrypted profile vault are all implemented in Rust without C or C++ content parsers.
+- **Zero JIT runtime code generation (`W^X` / Always NX):** Memory pages in content processes can be writable or executable, never both (`W^X`, write-xor-execute, keeping data memory permanently non-executable). JavaScript and WebAssembly execute through fast bytecode and structured interpreters rather than generating machine code at runtime, and the OS kernel blocks any attempt to mark writable memory as executable. No untrusted WebGL or WebGPU shaders are compiled on host GPU drivers.
+- **Post-quantum cryptography built in for today's world:** Encrypted web traffic intercepted today can be recorded and decrypted later as quantum computing advances (the "harvest-now, decrypt-later" threat). Reach Quantum protects live browsing by default with hybrid post-quantum TLS 1.3 and HTTP/3 over QUIC using **`X25519MLKEM768`** (combining classical elliptic-curve key exchange with NIST FIPS 203 ML-KEM-768 lattice cryptography), encrypts local profile data at rest with `XChaCha20-Poly1305` keyed through your OS keychain, and verifies offline commercial licenses with composite `Ed25519` + NIST FIPS 205 `SLH-DSA-SHA2-128s` hash-based signatures.
+- **Standards conformance ahead of major incumbents on unfiltered suites:** Without JIT compilation or inherited C++ engine code, **Reach Script** (Reach Quantum's JavaScript engine, also releasing soon as a standalone embeddable JS engine) passes **`98.49%` (`52,984 / 53,795`)** of the unfiltered official ECMAScript `tc39/test262` suite (ahead of full-suite reference scores for Firefox/SpiderMonkey, Chrome/V8, and Safari/JavaScriptCore). Across the full 127,969-test `wpt.fyi` Web Platform Tests corpus, Reach Quantum passes **`91.01%` (`2,071,054 / 2,275,702`)** unfiltered with `0` crashes and `0` hangs, scoring **`99.4%` on `WebCryptoAPI`** (ahead of Chrome, Firefox, Safari, and Ladybird) and beating Safari on **`wasm` (`99.7%`)** and **`cookies` (`82.8%`)**.
+- **21.4x lower memory and 0.0% idle CPU:** On Apple M4 across 5 open tabs, Reach Quantum uses **`40.3 MiB`** of total process-tree RAM compared to **`860.8 MiB`** for Google Chrome 158, ships as a **`35.0 MB`** binary (`42.7x` smaller), and drops to **`0.0%` (`0 ms`) CPU** with zero background wakeups when idle. For users, that means cooler laptops and longer battery life; for enterprises, cloud fleets, and OEMs, it means higher session density, lower infrastructure cost, stronger containment, and clean commercial licensing (full third-party notices in [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt)).
+- **Rethought hardware-accelerated UX ("Midnight Glass™"):** We rethought the user interface alongside the engine. Rendered 100% on the GPU (Metal on macOS and iOS, Vulkan on Linux, Direct3D and Vulkan on Windows), **Midnight Glass™** (and its automatic **Daylight** light theme) replaces top-of-screen tab clutter with a centered floating glass Swoop Rail™ at the foot of the viewport and full-title hanging tabs beneath it. Tabs expand into two spatial overviews: an **Arc** view (the Fan) where upright tab pills ride an inward-curving arc beside a live page preview and real per-tab CPU/RAM badges (`0.0% CPU · 1.8 MiB`), and a **Card** view (the Deck) organizing tab groups into side-by-side window card cascades. Any live tab can also be forked (`Cmd/Ctrl+Shift+F`) into an isolated cookie and cache branch in one keystroke.
+- **Potential first production non-WebKit engine on iOS:** Every production browser on iOS today, including Chrome, Firefox, and Edge, still runs on Apple's WebKit; neither Blink nor Gecko has shipped a production non-WebKit engine on iOS despite the EU Digital Markets Act (DMA) and Japan's Mobile Software Competition Act (MSCA). Built natively for Apple's four-process **iOS BrowserEngineKit mandatory OS sandbox** and requiring zero JIT entitlements, Reach Quantum is prepared for Apple entitlement review (targeting Japan first, then the EU) and, if approved, could become the first production non-WebKit browser engine on iOS.
 
-## Downloads
+There is much more work to do. This is a Public Alpha, and we're sure there are many more bugs to find and improvements to make. Download builds on the [Releases](../../releases) page; if you hit a broken site, rendering glitch, or crash, please file a report in [GitHub Issues](../../issues/new/choose) using the provided issue templates.
 
-Each release lists the platforms it includes and how to install on each. Every download's SHA-256
-is in the release notes, so you can check the file you received.
+![Reach Quantum Midnight Glass on desktop showing the floating Swoop Rail, hanging tabs, and semantic scrollbar](./docs/assets/midnight-glass-desktop.png)
 
-## Reporting a problem
+### Documentation
 
-Use the forms on the [Issues](../../issues/new/choose) page. The most helpful reports include:
+This repository distributes Public Alpha evaluation releases ([Releases](../../releases)), issue tracking ([Issues](../../issues)), [`LICENSE.txt`](./LICENSE.txt), [`SECURITY.md`](./SECURITY.md), [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt), and detailed technical guides:
 
-- the Reach Quantum version (from **About Reach Quantum**);
-- your operating system and its version;
-- the page address, and what you expected to see;
-- a screenshot.
+- [**MCP Automation Guide**](./docs/mcp-automation.md): Native `--mcp` server setup, `default` (6-tool) and `extended` tool profiles, `--read-only` and `--empty-grants` admission gates, and nonce-fenced prompt-injection defense.
+- [**Headless Daemon and Persistence CLI**](./docs/headless-cli.md): Persistent `serve --headless` sessions, profile encryption, tab/navigation/action subcommands, cookies, storage, and masked PNG screenshots.
+- [**Deterministic Record and Replay**](./docs/record-and-replay.md): Recording semantic browser intents, source-level password redaction, and fail-closed `Ed25519`-signed replay verification.
+- [**Offline Single-File Snapshots (`.rqsp`)**](./docs/offline-snapshots.md): Saving and reopening `<100 KB` SHA-256-verified DOBJ page snapshots with zero network access and zero HTML re-parsing.
+- [**Security Architecture**](./docs/security-architecture.md): Four-process privilege separation, OS kernel sandboxes, `W^X` enforcement, `CORB`, post-quantum TLS 1.3, and encrypted profile storage.
+- [**Benchmarks and Self-Verification**](./docs/benchmarks.md): Reproducing M4 memory/idle-CPU measurements against Chrome, Test262 and WPT methodology, and cryptographic test vectors.
 
-Please don't paste passwords, private messages or other personal information into an issue: issues
-are public.
+---
 
-## Privacy
+## Headless Daemon and Native MCP Automation
 
-Reach Quantum collects no telemetry and needs no account.
+AI agent and CLI automation are built directly into the `reach-quantum` binary. No WebDriver wrapper, external browser controller, or injected extension is needed:
 
-## Licence
+- **Native MCP server (`--mcp`):** Any client supporting **MCP** (Model Context Protocol, the open JSON-RPC standard used by Claude Desktop, Cursor, and custom AI agents to call local tools) can launch `reach-quantum --mcp` directly over standard input/output (`stdio`). Choose `--mcp-profile default` for a compact 6-tool surface (`start`, `end`, `navigate`, `act`, `observe`, `extract`) or `--mcp-profile extended` for the full 24-tool inspection and interaction suite.
+- **Browser-enforced agent containment (`--read-only` and `--empty-grants`):** Every CLI, daemon, and MCP request passes through a single capability admission gate inside the browser. Passing `--read-only` restricts an AI agent at admission to non-mutating inspection tools (blocking clicks, form submissions, script evaluation, and cookie/storage writes), while `--empty-grants` starts in a fail-closed deny-all state (`-32001 DENIED`). All page-derived text returned to an agent is wrapped in per-call 64-bit cryptographic nonce fences (`<<<UNTRUSTED_PAGE_CONTENT_<hex16>>>>`) so hostile web pages cannot break out of data blocks into agent instructions.
+- **Zero-idle persistent headless daemon (`serve --headless`):** Keeps tabs, cookies, `localStorage`, and `IndexedDB` alive across separate CLI invocations while parking on an OS condition variable at **`0.0%` CPU** between commands. Local IPC is restricted to an owner-only (`0600`) socket authenticated with a 256-bit random bearer token.
+- **Per-tab isolated cookie jars (Fork Tabs):** Clone any open session tab into an isolated in-memory cookie and cache branch (`Cmd/Ctrl+Shift+F`) so parallel testing or agent workflows never pollute your primary logged-in cookies.
+- **Single-file offline snapshots (`.rqsp`):** Save a rendered page into a compact, self-contained **`.rqsp`** file (Reach Quantum Snapshot Page, typically under `100 KB`, zlib-compressed and verified with SHA-256) that reopens instantly offline without re-parsing HTML/CSS or saving sprawling asset folders.
+- **Cryptographically verifiable record and replay:** Record user or agent actions into a semantic intent tape with automatic password redaction at source, and replay workflows fail-closed using **`Ed25519`** (a fast elliptic-curve digital signature algorithm) via `--verify-key <pubkey_hex>`.
 
-Reach Quantum is free for **personal home use**. Use by or for a business, school, government or
-other organisation needs a separate licence from Kall Innovations. Reach Quantum is not open source;
-see [LICENSE.txt](LICENSE.txt).
+See [`docs/mcp-automation.md`](./docs/mcp-automation.md), [`docs/headless-cli.md`](./docs/headless-cli.md), [`docs/record-and-replay.md`](./docs/record-and-replay.md), and [`docs/offline-snapshots.md`](./docs/offline-snapshots.md) for complete references.
 
-Reach Quantum includes components from other authors under their own licences. Their notices are in
-[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), and every release carries its own copy inside the
-app.
+## Verification and Quick Start
 
-Patent pending.
+Verify memory, 10-second idle CPU, encrypted cookie storage, post-quantum TLS, MCP fail-closed containment, and offline `.rqsp` snapshots on your own machine (existing Chrome user profiles are never touched):
 
-© 2026 Kall Innovations, LLC. "Reach Quantum" and "Kall Innovations" are trademarks of
-Kall Innovations, LLC.
+```bash
+# macOS and Linux
+./verify.sh --reach-bin /path/to/reach-quantum --vs-chrome --online
+```
+
+```powershell
+# Windows (PowerShell)
+.\verify.ps1 -ReachBin C:\path\to\reach-quantum.exe -VsChrome -Online
+```
+
+Run a persistent headless CLI session:
+
+```bash
+reach-quantum --profile work session start
+reach-quantum --profile work open https://example.com
+reach-quantum --profile work wait load --timeout 5000
+reach-quantum --profile work snapshot --displayed-only
+reach-quantum --profile work act click e1@g1
+reach-quantum --profile work shot --out page.png --scale 2
+reach-quantum --profile work session close
+```
+
+Launch Reach Quantum as a native MCP server over `stdio`:
+
+```bash
+# Compact 6-tool profile in strict read-only inspection mode
+reach-quantum --mcp --profile work --mcp-profile default --read-only
+
+# Full 24-tool local automation profile
+reach-quantum --mcp --profile work --mcp-profile extended
+```
+
+Save and reopen an offline `.rqsp` snapshot:
+
+```bash
+reach-quantum snapshot-file save article.rqsp --url https://example.com --width 1280 --height 800 --json
+reach-quantum snapshot-file open article.rqsp --screenshot article.png --scale 2
+```
+
+## Standards Conformance
+
+All conformance figures below are unfiltered upstream suite runs with zero subset cherry-picking or denominator filtering. Full methodology is documented in [`docs/benchmarks.md`](./docs/benchmarks.md).
+
+### ECMAScript (`tc39/test262`)
+
+| Engine | Unfiltered Pass Rate | Execution Model |
+| :--- | :--- | :--- |
+| **Reach Quantum (Reach Script)** | **`52,984 / 53,795` (`98.49%`)** | Zero-JIT bytecode VM in Rust |
+| Firefox (SpiderMonkey) | ~`97.7%` | Upstream full-suite reference |
+| Chrome (V8) | ~`97.2%` | Upstream full-suite reference |
+| Safari (JavaScriptCore) | ~`97.0%` | Upstream full-suite reference |
+
+Breakdown of the `811` non-passing Test262 cases in Reach Script:
+- `615` test `SharedArrayBuffer` and `Atomics`, which are intentionally disabled to eliminate shared-memory high-resolution timing clocks (`99.63%` pass rate across applicable tests).
+- `115` belong to unfinalized `staging/` Stage 2/3 proposals.
+- `81` are genuine failures across finalized ECMAScript, Intl402, and AnnexB specifications (**`99.84%`** pass rate across finalized applicable tests).
+
+#### Reach Script as a Standalone JavaScript Engine
+
+**Reach Script** is both the ECMAScript engine powering Reach Quantum and a standalone product from Kall Innovations releasing separately. It delivers the exact same clean-room Rust architecture as a standalone embeddable JavaScript runtime: `98.49%` unfiltered Test262 conformance, strict `W^X` zero-JIT execution (safe on locked-down platforms and multi-tenant sandboxes where JIT memory is prohibited), precompiled bytecode (`.dbc`) support for instant zero-parse cold starts (with ahead-of-time compilation as an option while preserving `W^X`), deterministic per-instance memory and execution budgets, zero C/C++ dependencies, and zero GPL/LGPL/MPL licensing. Reach Script targets cloud/edge sandboxes, plugin hosts, desktop/mobile apps, and embedded systems where V8 or SpiderMonkey are too heavy or carry unacceptable JIT attack surface. For early standalone licensing inquiries, contact `info@kallinnovations.com`.
+
+### Web Platform Tests (`wpt.fyi` Full Corpus)
+
+Evaluated across the complete 127,969-test `wpt.fyi` corpus: **`2,071,054 / 2,275,702` subtests passed (`91.01%` unfiltered)** with **`0` process crashes** and **`0` hangs**.
+
+| WPT Subtree | Reach Quantum | Reference Browser Comparisons (`wpt.fyi`) |
+| :--- | :--- | :--- |
+| Full WPT corpus (127,969 tests) | `2,071,054 / 2,275,702` (`91.01%`) | `0` crashes, `0` hangs |
+| `WebCryptoAPI` | `70,407 / 70,802` (`99.4%`) | Ahead of Ladybird (`67,145`), Chrome (`55,952`), Firefox (`52,508`), and Safari (`47,878`) |
+| `wasm` | `191,608 / 192,213` (`99.7%`) | `+3,675` subtests ahead of Safari |
+| `cookies` | `82.8%` | Ahead of Safari |
+| `domparsing` | `2,077 / 3,757` (`55.3%`) | Ahead of Ladybird; `>2.4x` Firefox and Safari |
+| 7 combined security subtrees | `90,063 / 101,517` (`88.72%`) | `WebCryptoAPI`, `cookies`, `cors`, `referrer-policy`, `mixed-content`, `content-security-policy`, `fetch` |
+
+## Process Isolation and Security Architecture
+
+Reach Quantum treats all web content as untrusted and pairs memory-safe Rust parsing with strict OS kernel containment (see [`docs/security-architecture.md`](./docs/security-architecture.md)):
+
+- **Memory-safe content processes:** Content processes execute zero C or C++ HTML, CSS, JavaScript, WebAssembly, image, font, or SVG decoders.
+- **Strict `W^X` / Always NX memory (no runtime code generation):** Under **`W^X`** (write-xor-execute, also called Always NX for non-executable data memory), no memory page is ever both writable and executable. Because JavaScript and WebAssembly run without a JIT compiler, the OS kernel permanently blocks dynamic code generation (`seccomp-bpf` `PROT_EXEC` denial on Linux, **macOS Seatbelt (Apple's kernel process sandbox)** `(deny dynamic-code-generation)` on macOS, `PROHIBIT_DYNAMIC_CODE` on Windows, and zero JIT entitlements under the **iOS BrowserEngineKit mandatory OS sandbox**).
+- **Zero ambient I/O in content sandboxes:** Content processes hold no network sockets, no filesystem write paths, no profile encryption keys, and no `HttpOnly` cookies. Containment is enforced by **`seccomp-bpf`** (Linux kernel system-call filtering) and **`Landlock`** (Linux kernel filesystem access control) on Linux, **macOS Seatbelt (Apple's kernel process sandbox)** on macOS, Job Objects with Restricted Tokens on Windows, and the **iOS BrowserEngineKit mandatory OS sandbox** on iOS.
+- **Cross-origin `<iframe>` site isolation and `CORB`:** Cross-origin child frames run in separate OS content processes with host-enforced origin locks and **`CORB`** (Cross-Origin Read Blocking, which strips sensitive cross-origin responses inside the Network process before bytes ever enter a content process). A compromised third-party frame process cannot read parent DOM state, cookies, `localStorage`, `IndexedDB`, or `Cache Storage`.
+- **DOBJ format inter-process messaging:** Processes exchange typed messages in **DOBJ format**, Reach Quantum's binary serialization protocol (serving a role similar to Protobuf, decoded without `unsafe` Rust code and checked on every message against a SHA-256 schema digest plus hard size and nesting caps).
+- **Fixed-function GPU scene rendering:** Content processes output declarative layout boxes and display commands rather than feeding untrusted WebGL or WebGPU shaders into kernel graphics drivers.
+- **Post-quantum transport and encrypted profile vault:** Network connections support hybrid post-quantum TLS 1.3 and HTTP/3 over QUIC using **`X25519MLKEM768`** (combining classical X25519 elliptic-curve key exchange with NIST FIPS 203 ML-KEM-768 lattice key encapsulation to protect traffic against harvest-now, decrypt-later attacks). Profile data on disk (cookies, history, session state, and `localStorage`) is encrypted at rest using `XChaCha20-Poly1305` authenticated encryption, keyed via macOS/iOS Keychain, Windows DPAPI, or Linux Secret Service with monotonic generation counters to detect rollback.
+
+## iOS and BrowserEngineKit
+
+Reach Quantum compiles natively for iOS on Apple's four-process BrowserEngineKit model (`Host`, `BEWebContentProcess`, `BENetworkingProcess`, and `BERenderingProcess`) inside the **iOS BrowserEngineKit mandatory OS sandbox**. On Apple Silicon phones, Rust memory safety is layered with **`arm64e` `PAC`** (Pointer Authentication Codes, CPU cryptographic signatures on return addresses and function pointers that prevent control-flow hijacking) and A19 **`MIE` / `MTE`** (Memory Integrity Enforcement / Arm Memory Tagging Extension, hardware memory tags checked on pointer dereferences). Because Reach Quantum uses no JIT compiler, it requests neither `MAP_JIT` nor extended-virtual-addressing entitlements.
+
+The iOS build is ready for Apple BrowserEngineKit entitlement review, targeting Japan first under the Mobile Software Competition Act (MSCA) and the European Union under the Digital Markets Act (DMA).
+
+<p align="center">
+  <img src="./docs/assets/ios-jp-page.png" width="320" alt="Reach Quantum rendering Japanese Wikipedia live on iOS 27 under BrowserEngineKit" />
+</p>
+
+### Architectural Comparison on iOS
+
+| Property | Reach Quantum (Default) | Safari (Default) | Safari (Lockdown Mode) |
+| :--- | :--- | :--- | :--- |
+| Content process codebase | Clean-room Rust (zero C/C++ content parsers) | C / C++ (WebKit, JavaScriptCore) | C / C++ (WebKit, JavaScriptCore) |
+| JS and WebAssembly execution | Bytecode/structured interpreter (`W^X`, zero JIT) | Multi-tier JIT (`MAP_JIT`) | Interpreter only (JIT disabled) |
+| WebAssembly support | Enabled (`99.7%` WPT, interpreted) | Enabled (JIT) | Disabled |
+| Custom web fonts (`@font-face`) | Enabled (bounds-checked Rust font shaper) | Enabled | Blocked |
+| Inline SVG and image decoding | Enabled (bounds-checked Rust decoders) | Platform C/C++ codecs | Restricted subset |
+| Cross-origin `<iframe>` isolation | Separate content process + `CORB` | WebKit site isolation | WebKit site isolation |
+| Untrusted GPU shader compilation | Disabled (fixed-function scene renderer) | WebGL / WebGPU enabled | WebGL disabled |
+| OS and hardware mitigations | iOS BrowserEngineKit mandatory OS sandbox + `arm64e` `PAC` + A19 `MIE`/`MTE` | Multi-process WebKit + `arm64e` `PAC` + A19 `MIE`/`MTE` | Multi-process WebKit + `arm64e` `PAC` + A19 `MIE`/`MTE` |
+
+Safari's Lockdown Mode shrinks C++ and JIT attack surface by disabling WebAssembly, custom web fonts, and parts of media rendering. Reach Quantum removes JIT memory and C/C++ content decoders by default while keeping WebAssembly, `@font-face` typography, and SVG/image rendering active.
+
+## Resource Footprint and Battery Efficiency
+
+Measured on Apple M4 via `./verify.sh --vs-chrome` across identical local 5-tab workloads (summing every parent, renderer, GPU, and network child process across the full process tree):
+
+| Metric | Reach Quantum | Google Chrome 158 | Ratio |
+| :--- | :--- | :--- | :--- |
+| Application binary size | `35.0 MB` | `1,493.3 MB` | `42.7x` smaller |
+| 5-tab total process-tree RSS | `40.3 MiB` (single-tab JS: `31.4 MiB`) | `860.8 MiB` (10 processes) | `21.4x` lower RSS |
+| 10-second idle CPU (5 tabs open) | `0.0%` (`0 ms`) | Periodic background wakeups | Zero idle wakeups |
+
+Memory usage is bounded by explicit per-tab memory grants, OS demand-paged script heaps, and digest-checked LRU font caches. When no network socket, animation frame, or script timer is due, every Reach Quantum process parks on OS kernel event notification with zero background polling.
+
+On battery life: Apple's public *"Switch to Safari"* campaign on macOS highlights how much background browser overhead drains laptop batteries, citing up to 5 extra hours of wireless 1080p video streaming battery life in Safari compared to Chrome on MacBook Air. While we do not extrapolate unmeasured video-streaming hour figures, Reach Quantum eliminates background browser wakeups completely at rest: **`0.0%` (`0 ms`) CPU** over 10-second idle windows across 5 open tabs alongside a **`40.3 MiB`** memory footprint on Apple M4.
+
+## Midnight Glass Interface: Arc, Cards, and Forked Tabs
+
+Reach Quantum's **Midnight Glass** interface (paired with an automatic **Daylight** light mode) is drawn directly as a hardware-accelerated GPU scene with zero HTML/CSS/Electron UI overhead:
+
+- **Bottom Swoop Rail and Hanging Tabs:** Desktop windows keep the top of the viewport clear for reading, placing navigation controls and the post-quantum address bar inside a centered glass pill near the bottom edge with full-title ruled-curve tabs hanging cleanly below it (adapting automatically to a two-row thumb layout on phones).
+- **Arc View (The Fan):** Opening the Fan raises tabs as upright pills riding a curved arc that bows inward from the window edge (right edge on desktop, thumb-side left edge on phones). Selecting or scrolling along the arc opens a live, aspect-accurate page preview card beside the pill with real per-tab CPU and memory telemetry (`0.0% CPU · 1.8 MiB`).
+- **Card Cascades (The Deck):** Opening the Deck arranges tabs by group into side-by-side window card cascades, displaying a live header rollup of total open tabs, sleeping tabs at `0.0%` CPU, and aggregate memory usage, with an instant filter bar at the foot.
+- **Instant Fork Tabs (`Cmd/Ctrl+Shift+F`):** Forks any tab into an isolated sibling branch (`Fork #1`, `Fork #2`) with a deep-cloned in-memory cookie jar and private cache. Closing the forked tab drops its state in `O(1)` without touching the parent session.
+- **Semantic Scroll Fader and Pre-Commit Intent Cards:** The viewport scroll fader places tick marks at document headings and cited passages, while any state-changing AI agent form submission pauses on a 3-line Pre-Commit Intent Diff Card above the rail (`Return` to confirm, `Esc` to cancel, displaying stored credentials only as redacted vault handles).
+
+#### Desktop: Arc View (The Fan) and Card Cascades (The Deck)
+
+![Reach Quantum Desktop Arc View (The Fan) with live preview and per-tab CPU and memory telemetry](./docs/assets/arc-fan-desktop.png)
+
+![Reach Quantum Desktop Card Cascades (The Deck) showing tab groups, translucent Midnight Glass backdrop, and 0.0% idle CPU badges](./docs/assets/card-deck-desktop.png)
+
+#### Mobile: Thumb-Side Arc and Card Cascades
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="./docs/assets/arc-fan-mobile.png" width="280" alt="Reach Quantum Mobile Arc View (The Fan)" /><br />
+      <sub>Mobile Arc View (The Fan)</sub>
+    </td>
+    <td align="center">
+      <img src="./docs/assets/card-deck-mobile.png" width="280" alt="Reach Quantum Mobile Card Cascades (The Deck)" /><br />
+      <sub>Mobile Card Cascades (The Deck)</sub>
+    </td>
+  </tr>
+</table>
+
+## Supported Platforms
+
+- **macOS:** Apple Silicon (`arm64`) and Intel (`x86_64`), Metal GPU backend, **macOS Seatbelt (Apple's kernel process sandbox)**.
+- **iOS:** `arm64e`, Metal GPU backend, **iOS BrowserEngineKit mandatory OS sandbox** + `PAC` + A19 `MIE`/`MTE` (Japan MSCA and EU DMA regions pending Apple entitlement approval).
+- **Linux:** `x86_64` and `arm64`, Vulkan / Wayland / X11 backends, `seccomp-bpf` + `Landlock` kernel sandbox.
+- **Windows:** `x86_64`, Direct3D / Vulkan backends, Job Object + Restricted Token + `PROHIBIT_DYNAMIC_CODE` sandbox.
+- **Embedded and bare-metal:** Raspberry Pi (`aarch64`) and bare-metal `x86_64` UEFI targets.
+
+## Current Limitations
+
+- **Service Workers:** Not yet enabled in Public Alpha; scheduled following multi-process stabilization.
+- **WebGL and WebGPU:** Omitted by design to avoid exposing host GPU shader compilers to untrusted web pages.
+- **iOS regional availability:** Under Apple's platform rules, non-WebKit iOS browser engines require BrowserEngineKit entitlement approval and are restricted to eligible jurisdictions (targeting Japan first under MSCA, followed by the EU under DMA). Desktop builds have no regional restrictions.
+
+## Reporting Bugs and Site Compatibility Issues
+
+Please submit bug reports, broken websites, rendering issues, and feature requests in the repository's [Issues](../../issues) section using the [provided issue templates](../../issues/new/choose). Using the templates ensures every report includes your OS, CPU architecture, build version, target URL, and reproduction steps so we can triage and fix issues quickly.
+
+Please do not post security vulnerabilities in public Issues. Report security findings privately as described in [`SECURITY.md`](./SECURITY.md) or by emailing `info@kallinnovations.com`.
+
+## Licensing, Intellectual Property, and Third-Party Notices
+
+Reach Quantum™ and Reach Script™ are closed-source commercial software developed by Kall Innovations, LLC. Core engine, protocol, and interface technologies are patent pending. The **Midnight Glass™** user interface (including its Swoop Rail™, hanging-tab silhouette, Arc/Fan, Card/Deck layouts, visual assets, icons, and shaders) is copyrighted (`© 2026 Kall Innovations, LLC. All rights reserved.`) and proprietary to Kall Innovations, LLC; publishing screenshots or evaluation binaries in this repository does not grant any license to copy, clone, redistribute, or build derivative interfaces from the Midnight Glass™ design or assets.
+
+- **Public Alpha evaluation ([`LICENSE.txt`](./LICENSE.txt)):** Free for personal home use and non-commercial evaluation. Each Public Alpha build carries a 60-day offline evaluation window checked locally on the device with zero telemetry or network phone-home (once an alpha build expires, simply install the latest release to continue free use, or supply a commercial `.rqlic` file). Interactive desktop GUI browsing is uncapped during the evaluation window; headless daemon (`serve --headless`) and `--mcp` sessions are capped at 50 navigations and 200 tool calls per session (`ALPHA_EVAL_CAP_REACHED`). See [`LICENSE.txt`](./LICENSE.txt) for full terms.
+- **Commercial licensing (`.rqlic`) and Vulnerability Disclosure (VDP):** Use by or for a business, school, government, or other organization requires a commercial license. Offline signed `.rqlic` license files lift the evaluation expiry and headless/MCP session caps for commercial, enterprise, SaaS/automation, and OEM deployments. Each `.rqlic` file is verified offline using a composite classical + post-quantum signature combining **`Ed25519`** (classical elliptic-curve signatures) and **`SLH-DSA-SHA2-128s`** (NIST FIPS 205 stateless hash-based post-quantum signatures, whose security relies solely on SHA-256 hash resistance). For commercial licensing inquiries, contact **`info@kallinnovations.com`**; for security vulnerability reports, see [`SECURITY.md`](./SECURITY.md) or email **`info@kallinnovations.com`**.
+- **Third-party notices ([`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt)):** Reach Quantum contains zero GPL, LGPL, or MPL code. Permissive third-party packages and font notices (MIT, Apache-2.0, BSD, ISC, and OFL-1.1) are documented in full in [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt), and every release carries its own copy inside the app.
+
+---
+
+*Copyright © 2026 Kall Innovations, LLC. All rights reserved. Reach Quantum™, Reach Script™, Midnight Glass™, Swoop Rail™, and Kall Innovations are trademarks of Kall Innovations, LLC.*
