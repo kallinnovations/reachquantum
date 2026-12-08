@@ -28,7 +28,7 @@ This repository distributes Public Alpha evaluation releases ([Releases](../../r
 
 - [**MCP Automation Guide**](./docs/mcp-automation.md): Native `--mcp` server setup, `default` (6-tool) and `extended` tool profiles, `--read-only` and `--empty-grants` admission gates, and nonce-fenced prompt-injection defense.
 - [**Headless Daemon and Persistence CLI**](./docs/headless-cli.md): Persistent `serve --headless` sessions, profile encryption, tab/navigation/action subcommands, cookies, storage, and masked PNG screenshots.
-- [**Deterministic Record and Replay**](./docs/record-and-replay.md): Recording semantic browser intents, source-level password redaction, and fail-closed `Ed25519`-signed replay verification.
+- [**Deterministic Record and Replay**](./docs/record-and-replay.md): Recording semantic browser intents, source-level password redaction, and fail-closed composite post-quantum (`Ed25519` + `SLH-DSA-SHA2-128s`) signed replay verification.
 - [**Offline Single-File Snapshots (`.rqsp`)**](./docs/offline-snapshots.md): Saving and reopening `<100 KB` SHA-256-verified DOBJ page snapshots with zero network access and zero HTML re-parsing.
 - [**Security Architecture**](./docs/security-architecture.md): Four-process privilege separation, OS kernel sandboxes, `W^X` enforcement, `CORB`, post-quantum TLS 1.3, and encrypted profile storage.
 - [**Benchmarks and Self-Verification**](./docs/benchmarks.md): Reproducing M4 memory/idle-CPU measurements against Chrome, Test262 and WPT methodology, and cryptographic test vectors.
@@ -44,7 +44,7 @@ AI agent and CLI automation are built directly into the `reach-quantum` binary. 
 - **Zero-idle persistent headless daemon (`serve --headless`):** Keeps tabs, cookies, `localStorage`, and `IndexedDB` alive across separate CLI invocations while parking on an OS condition variable at **`0.0%` CPU** between commands. Local IPC is restricted to an owner-only (`0600`) socket authenticated with a 256-bit random bearer token.
 - **Per-tab isolated cookie jars (Fork Tabs):** Clone any open session tab into an isolated in-memory cookie and cache branch (`Cmd/Ctrl+Shift+F`) so parallel testing or agent workflows never pollute your primary logged-in cookies.
 - **Single-file offline snapshots (`.rqsp`):** Save a rendered page into a compact, self-contained **`.rqsp`** file (Reach Quantum Snapshot Page, typically under `100 KB`, zlib-compressed and verified with SHA-256) that reopens instantly offline without re-parsing HTML/CSS or saving sprawling asset folders.
-- **Cryptographically verifiable record and replay:** Record user or agent actions into a semantic intent tape with automatic password redaction at source, and replay workflows fail-closed using **`Ed25519`** (a fast elliptic-curve digital signature algorithm) via `--verify-key <pubkey_hex>`.
+- **Post-quantum cryptographically verifiable record and replay:** Record user or agent actions into a JSON intent tape with automatic password redaction at source, sign tapes offline via `record keygen` and `record sign`, and replay workflows fail-closed using composite **`Ed25519` + NIST FIPS 205 `SLH-DSA-SHA2-128s`** signatures via `--verify-key <key.pub>`.
 
 See [`docs/mcp-automation.md`](./docs/mcp-automation.md), [`docs/headless-cli.md`](./docs/headless-cli.md), [`docs/record-and-replay.md`](./docs/record-and-replay.md), and [`docs/offline-snapshots.md`](./docs/offline-snapshots.md) for complete references.
 
