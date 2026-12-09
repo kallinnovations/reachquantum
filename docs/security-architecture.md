@@ -10,35 +10,38 @@ Reach Quantum removes all three surfaces structurally:
 
 - **Pure-Rust `#![no_std]` and `#![forbid(unsafe_code)]` core engine:** The HTML5 parser, CSS cascade and layout engine, DOM tree, Reach Script™ bytecode VM, WebAssembly structured interpreter, image codecs, OpenType/TrueType font shaper, SVG renderer, QUIC/HTTP/3 stack, and DOBJ IPC codecs are built clean-room in Rust with **`#![no_std]`** (no OS standard library dependency) and **`#![forbid(unsafe_code)]`** (compiler-enforced ban on unsafe memory operations), isolating platform FFI strictly to thin OS windowing, GPU, and sandbox shims with zero C or C++ content decoders.
 - **Strict `W^X` / Always NX memory (zero JIT):** Under **`W^X`** (write-xor-execute, also known as Always NX because data pages remain permanently non-executable), no page of virtual memory in a content process is ever simultaneously writable and executable, and writable pages can never transition to executable at runtime. JavaScript and WebAssembly run through interpreters with zero runtime machine-code generation.
-- **Fixed-function GPU scene rendering (no untrusted shaders):** Content processes never submit arbitrary WebGL or WebGPU shader programs to kernel graphics drivers. Instead, they publish declarative layout and paint primitives that the separate Render process composites using pre-compiled, fixed-function Metal, Vulkan, or Direct3D pipelines.
+- **Fixed-function GPU scene rendering (no untrusted shaders):** Content processes never submit arbitrary WebGL or WebGPU shader programs to kernel graphics drivers. Instead, they publish declarative DOBJ layout and paint primitives composited through pre-compiled, fixed-function Metal, Vulkan, or Direct3D pipelines (owned by the Host compositor on desktop, and by the dedicated `BERenderingProcess` on iOS BrowserEngineKit).
 
-## 2. Four-Process Privilege Separation
+## 2. Multi-Process Privilege Separation (Desktop vs. iOS)
 
-Every Reach Quantum browsing session separates authority across four distinct OS process roles:
+Every Reach Quantum browsing session isolates untrusted web content from networking, credentials, and host OS authority across distinct OS processes:
+
+- **Desktop (macOS, Linux, Windows — 3 OS process roles):** The **Host process** owns native OS windowing, UI chrome, the fixed-function Metal/Vulkan/Direct3D GPU compositor, profile vault keys, and the CLI/MCP capability admission gate. A dedicated **`--role network`** process owns all sockets, TLS/QUIC, `HttpOnly` cookies, and `CORB`. Each tab and each cross-origin `<iframe>` runs in its own sandboxed **`--role content`** OS process (`4+` live OS processes in a typical multi-tab session).
+- **iOS (Apple BrowserEngineKit — 4 OS process roles):** Runs Apple's mandatory four-process split with an additional dedicated GPU process: `Host`, `BENetworkingProcess` (Network), `BERenderingProcess` (Render), and `BEWebContentProcess` (Content).
 
 ```text
-                  +-------------------------------+
-                  |          Host Process         |
-                  |  UI chrome, windowing, vault  |
-                  |   keys, capability admission  |
-                  +---------------+---------------+
-                                  |
-         +------------------------+------------------------+
-         |                        |                        |
-         v                        v                        v
-+-----------------+     +------------------+     +------------------+
-| Network Process |     |  Render Process  |     | Content Process  |
-| TLS 1.3 / QUIC, |     | Fixed-function   |     | (1 per tab and   |
-| DNS, sockets,   |     | Metal / Vulkan / |     | cross-origin     |
-| HttpOnly jar,   |     | Direct3D GPU     |     | iframe; zero     |
-| CORB filtering  |     | composition      |     | sockets or files)|
-+-----------------+     +------------------+     +------------------+
+Desktop (macOS / Linux / Windows):              iOS (BrowserEngineKit):
++-----------------------------------+           +-------------------------------+
+|    Host Process (UI + Fixed-Fn    |           |         Host Process          |
+|  Metal/Vulkan/D3D GPU Compositor, |           | UI chrome, keys, origin locks |
+|   vault keys, capability gate)    |           +---------------+---------------+
++-----------------+-----------------+                           |
+                  |                             +---------------+---------------+
+        +---------+---------+                   |               |               |
+        v                   v                   v               v               v
++---------------+   +---------------+   +-------------+ +-------------+ +-------------+
+| --role network|   | --role content|   | BENetworking| | BERendering | | BEWebContent|
+| TLS 1.3/QUIC, |   | (1 per tab &  |   | TLS/QUIC,   | | Fixed-fn    | | (per tab &  |
+| DNS, HttpOnly,|   | cross-origin  |   | HttpOnly,   | | Metal GPU   | | cross-origin|
+| CORB, vault IO|   | iframe; 0 net |   | CORB        | | composition | | iframe)     |
+|               |   | or file I/O)  |   +-------------+ +-------------+ +-------------+
++---------------+   +---------------+
 ```
 
-- **Host Process:** Owns native OS windowing, user input routing, profile encryption keys, origin locks, and the capability admission gate for CLI and MCP automation.
-- **Network Process:** Owns all TCP and UDP/QUIC sockets, hybrid post-quantum TLS handshakes, RFC 6265bis cookie enforcement (`HttpOnly` cookies never leave the Network process), and **`CORB`** (Cross-Origin Read Blocking, which inspects and blocks sensitive cross-origin HTML, XML, and JSON payloads before bytes ever reach a content process).
-- **Render Process:** Owns the hardware GPU context and fixed-function shaders, isolating graphics driver interfaces from untrusted DOM and script execution.
-- **Per-Tab and Per-Site Content Processes:** Parse HTML/CSS, compute layout, and run JavaScript and WebAssembly inside bounded memory grants with zero network sockets, zero filesystem write access, and zero access to profile encryption keys.
+- **Host Process:** Owns native OS windowing, user input routing, profile encryption keys, origin locks, the capability admission gate for CLI and MCP automation, and (on desktop) the fixed-function GPU compositor.
+- **Network Process (`--role network` / `BENetworkingProcess`):** Owns all TCP and UDP/QUIC sockets, hybrid post-quantum TLS handshakes, RFC 6265bis cookie enforcement (`HttpOnly` cookies never leave the Network process), and **`CORB`** (Cross-Origin Read Blocking, which inspects and blocks sensitive cross-origin HTML, XML, and JSON payloads before bytes ever reach a content process).
+- **Render Process (`BERenderingProcess` on iOS; Host fixed-function compositor on desktop):** Owns the hardware GPU context and pre-compiled fixed-function shaders, ensuring untrusted web content never compiles shaders on host graphics drivers.
+- **Per-Tab and Per-Site Content Processes (`--role content` / `BEWebContentProcess`):** Parse HTML/CSS, compute layout, decode images on lazily-spawned post-sandbox worker threads (`SECCOMP_FILTER_FLAG_TSYNC` / Seatbelt / AppContainer inherited), and run JavaScript and WebAssembly inside bounded memory grants with zero network sockets, zero filesystem write access, and zero access to profile encryption keys.
 
 ### DOBJ Format Inter-Process Protocol
 
@@ -56,8 +59,8 @@ Memory safety in Rust is backed by mandatory OS kernel sandboxes so a logic bug 
 | :--- | :--- | :--- | :--- |
 | **macOS** | **macOS Seatbelt (Apple's kernel process sandbox)** denying network sockets, arbitrary file reads/writes, and Mach service lookups | Seatbelt `(deny dynamic-code-generation)` + no `MAP_JIT` | Apple Silicon `W^X` page hardware |
 | **iOS** | **iOS BrowserEngineKit mandatory OS sandbox** (`BEWebContentProcess`, `BENetworkingProcess`, `BERenderingProcess`) | Zero JIT / extended-VA entitlements requested | `arm64e` **`PAC`** (Pointer Authentication Codes) + A19 **`MIE`/`MTE`** (hardware memory tagging) |
-| **Linux** | **`seccomp-bpf`** (fail-closed syscall filter blocking sockets, file opens, and `PROT_EXEC` in content processes on all kernels 3.5+) + **`Landlock`** (filesystem access control on Linux 5.13+) | `seccomp-bpf` denies `mmap` / `mprotect` with `PROT_EXEC` (fail-closed) | `NX` page tables |
-| **Windows** | Job Objects (`ACTIVE_PROCESS_LIMIT=1`, `ProcessMemoryLimit`, 8 `UILIMIT` clipboard/desktop locks) + Restricted Tokens (`DISABLE_MAX_PRIVILEGE \| LUA_TOKEN`; AppContainer / LPAC planned next) | `ProcessDynamicCodePolicy` (`PROHIBIT_DYNAMIC_CODE`) | Hardware DEP / `ACG` (Arbitrary Code Guard) |
+| **Linux** | **`--role content`:** fail-closed **`seccomp-bpf`** (`TSYNC`, blocking sockets, file opens, `execve`) + **`Landlock`** (Linux 5.13+). **`--role network`:** **`Landlock`** VFS confinement (read-only CA certs/DNS + scoped profile dir only) + default-deny `x86_64`/`aarch64` **`seccomp-bpf`** (`TSYNC`) allowlist | `seccomp-bpf` (`TSYNC`) denies `mmap` / `mprotect` / `pkey_mprotect` with `PROT_EXEC` in both Content and Network processes | `NX` page tables |
+| **Windows** | **`--role content`:** zero-capability **Windows AppContainer** (`TokenIsAppContainer == 1`, Protected owner+AppContainer pipe DACL) + creation-time **`WIN32K_SYSTEM_CALL_DISABLE`** + `/DELAYLOAD` GUI DLLs (never mapping `user32`/`gdi32`/`ole32`) + Job Objects (`ACTIVE_PROCESS_LIMIT=1`, `ProcessMemoryLimit`, `UILIMIT_ALL`). **`--role network`:** Restricted Token at **Low Integrity Level (`S-1-16-4096`)** + `Win32k` disable + Job Objects + Protected owner-only profile DACL (refusing symlinks/junctions) | Creation-time `PROHIBIT_DYNAMIC_CODE_ALWAYS_ON` + `STRICT_HANDLE_CHECK` + `IMAGE_LOAD_NO_REMOTE \| NO_LOW_LABEL` + `FONT_DISABLE_NONSYSTEM` + `EXTENSION_POINT_DISABLE` | Hardware DEP / `ACG` (Arbitrary Code Guard) |
 
 ## 4. Site Isolation and Side-Channel Mitigations
 
@@ -69,7 +72,7 @@ Memory safety in Rust is backed by mandatory OS kernel sandboxes so a logic bug 
 ## 5. Post-Quantum Transport and Encrypted Vault Storage
 
 - **Hybrid post-quantum TLS 1.3 and HTTP/3 (`X25519MLKEM768`):** Reach Quantum negotiates hybrid post-quantum key exchange combining classical X25519 ECDH with NIST FIPS 203 ML-KEM-768 lattice key encapsulation over both TLS 1.3 (TCP) and QUIC v1 / HTTP/3 (UDP). Even if future quantum computers break elliptic-curve cryptography, recorded traffic remains protected by ML-KEM-768, while X25519 preserves classical security guarantees today.
-- **Encrypted profile vault (`DVE1` / `XChaCha20-Poly1305`):** All persisted browsing data — cookies (`cookies.v2`), session state (`session.v2`), `localStorage` (`web_storage.v2`), `IndexedDB`, `Cache Storage`, Service Worker registrations, precompiled `.dbc` script cache, history (`history.v2`), bookmarks (`bookmarks.v2`), settings (`settings.v2`), console logs, and default headless screenshots (`<profile>/artifacts/*.dve1`) — is sealed on disk with 256-bit `XChaCha20-Poly1305` AEAD encryption (only non-sensitive UI bootstrap metadata such as last window geometry `window.tsv` and the first-run flag remain plaintext). Master vault keys are protected by macOS/iOS Keychain, Windows DPAPI, or Linux Secret Service (or an inherited one-read `--vault-key-fd <fd>` descriptor for headless servers), paired with domain-separated associated data and monotonic generation counters to detect ciphertext swapping or file rollback.
+- **100% encrypted profile vault at rest (`DVE1` / `XChaCha20-Poly1305`):** Every persisted file inside `<profile>/` — cookies (`cookies.v2`), session & workspace state (`session.v2`), `localStorage` (`web_storage.v2`), `IndexedDB`, `Cache Storage`, Service Worker registrations, precompiled `.dbc` script cache, history (`history.v2`), bookmarks (`bookmarks.v2`), settings (`settings.v2`), window geometry (`window.v2`), first-run state (`first-run.v2`), opt-in console logs, and default headless screenshots (`<profile>/artifacts/*.dve1`) — is sealed on disk with 256-bit `XChaCha20-Poly1305` AEAD encryption (`0` plaintext user files on disk). Master vault keys are protected by macOS/iOS Keychain, Windows DPAPI, or Linux Secret Service (or an inherited one-read `--vault-key-fd <fd>` descriptor for headless servers), paired with domain-separated associated data and monotonic generation counters to detect ciphertext swapping or file rollback.
 - **Composite post-quantum signatures (`.rqlic` licenses and replay tapes):** Offline commercial `.rqlic` licenses and recorded automation intent tapes both verify a composite classical + post-quantum signature combining **`Ed25519`** (strict canonical verification) and NIST FIPS 205 **`SLH-DSA-SHA2-128s`** stateless hash-based post-quantum signatures under disjoint signing contexts; both signatures must pass independently before admission.
 
 ## 6. AI Agent and Automation Containment
