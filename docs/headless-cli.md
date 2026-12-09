@@ -127,6 +127,13 @@ reach-quantum --profile work press Enter
 reach-quantum --profile work eval "document.title"
 ```
 
+**Limits of `eval`:**
+- An evaluation runs between the page's own tasks, never in the middle of one. If the page's scripts keep it busy for
+  more than 10 seconds, the evaluation is refused as busy ("reached no task boundary within 10000 ms") and the page
+  is left as it was. Try again, or use `snapshot` and `locate`, which read the page without waiting for its scripts.
+- Some forms are refused by name rather than run, for example a dynamic `import()` while the page's own module graph
+  is still loading. The refusal and its reason are also written to the page's console log.
+
 ### Screenshots (`shot` / `screenshot`)
 
 ```bash
