@@ -107,7 +107,7 @@ Many experimental engines report pass rates over curated subsets of specificatio
 
 ## 4. Cryptographic Test Vector and Security Verification
 
-Reach Quantum's clean-room cryptographic primitives and untrusted-input parsers are verified against external standards vectors, fuzzing, and memory sanitizers:
+Reach Quantum's pure-Rust cryptographic stack and untrusted-input parsers are verified against external standards vectors, fuzzing, and memory sanitizers:
 
 - **C2SP / Google Project Wycheproof — `1,624 / 1,624` (`100%` PASS):** Edge-case and malleability vectors covering `Ed25519` (strict small-order and non-canonical signature rejection), `XChaCha20-Poly1305`, `ChaCha20-Poly1305`, `HKDF-SHA-256`, and `HMAC-SHA-256`.
 - **NIST ACVP (Automated Cryptographic Validation Protocol) — `132 / 132` (`100%` PASS):**
