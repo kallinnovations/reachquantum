@@ -56,8 +56,8 @@ Memory safety in Rust is backed by mandatory OS kernel sandboxes so a logic bug 
 | :--- | :--- | :--- | :--- |
 | **macOS** | **macOS Seatbelt (Apple's kernel process sandbox)** denying network sockets, arbitrary file reads/writes, and Mach service lookups | Seatbelt `(deny dynamic-code-generation)` + no `MAP_JIT` | Apple Silicon `W^X` page hardware |
 | **iOS** | **iOS BrowserEngineKit mandatory OS sandbox** (`BEWebContentProcess`, `BENetworkingProcess`, `BERenderingProcess`) | Zero JIT / extended-VA entitlements requested | `arm64e` **`PAC`** (Pointer Authentication Codes) + A19 **`MIE`/`MTE`** (hardware memory tagging) |
-| **Linux** | **`seccomp-bpf`** (kernel syscall filter) + **`Landlock`** (kernel filesystem access control) | `seccomp-bpf` denies `mmap` / `mprotect` with `PROT_EXEC` | `NX` page tables |
-| **Windows** | Job Objects (no child spawn, UI/clipboard isolation) + Restricted Tokens | `ProcessDynamicCodePolicy` (`PROHIBIT_DYNAMIC_CODE`) | Hardware DEP / `ACG` (Arbitrary Code Guard) |
+| **Linux** | **`seccomp-bpf`** (fail-closed syscall filter blocking sockets, file opens, and `PROT_EXEC` in content processes on all kernels 3.5+) + **`Landlock`** (filesystem access control on Linux 5.13+) | `seccomp-bpf` denies `mmap` / `mprotect` with `PROT_EXEC` (fail-closed) | `NX` page tables |
+| **Windows** | Job Objects (`ACTIVE_PROCESS_LIMIT=1`, `ProcessMemoryLimit`, 8 `UILIMIT` clipboard/desktop locks) + Restricted Tokens (`DISABLE_MAX_PRIVILEGE \| LUA_TOKEN`; AppContainer / LPAC planned next) | `ProcessDynamicCodePolicy` (`PROHIBIT_DYNAMIC_CODE`) | Hardware DEP / `ACG` (Arbitrary Code Guard) |
 
 ## 4. Site Isolation and Side-Channel Mitigations
 
@@ -69,7 +69,7 @@ Memory safety in Rust is backed by mandatory OS kernel sandboxes so a logic bug 
 ## 5. Post-Quantum Transport and Encrypted Vault Storage
 
 - **Hybrid post-quantum TLS 1.3 and HTTP/3 (`X25519MLKEM768`):** Reach Quantum negotiates hybrid post-quantum key exchange combining classical X25519 ECDH with NIST FIPS 203 ML-KEM-768 lattice key encapsulation over both TLS 1.3 (TCP) and QUIC v1 / HTTP/3 (UDP). Even if future quantum computers break elliptic-curve cryptography, recorded traffic remains protected by ML-KEM-768, while X25519 preserves classical security guarantees today.
-- **Encrypted profile vault (`DVE1` / `XChaCha20-Poly1305`):** Cookies (`cookies.v2`), session state (`session.v2`), `localStorage` (`web_storage.v2`), history (`history.v2`), and default headless screenshots (`<profile>/artifacts/*.dve1`) are sealed on disk with 256-bit `XChaCha20-Poly1305` AEAD encryption. Master vault keys are protected by macOS/iOS Keychain, Windows DPAPI, or Linux Secret Service (or an inherited one-read `--vault-key-fd <fd>` descriptor for headless servers), paired with domain-separated associated data and monotonic generation counters to detect ciphertext swapping or file rollback.
+- **Encrypted profile vault (`DVE1` / `XChaCha20-Poly1305`):** All persisted browsing data — cookies (`cookies.v2`), session state (`session.v2`), `localStorage` (`web_storage.v2`), `IndexedDB`, `Cache Storage`, Service Worker registrations, precompiled `.dbc` script cache, history (`history.v2`), bookmarks (`bookmarks.v2`), settings (`settings.v2`), console logs, and default headless screenshots (`<profile>/artifacts/*.dve1`) — is sealed on disk with 256-bit `XChaCha20-Poly1305` AEAD encryption (only non-sensitive UI bootstrap metadata such as last window geometry `window.tsv` and the first-run flag remain plaintext). Master vault keys are protected by macOS/iOS Keychain, Windows DPAPI, or Linux Secret Service (or an inherited one-read `--vault-key-fd <fd>` descriptor for headless servers), paired with domain-separated associated data and monotonic generation counters to detect ciphertext swapping or file rollback.
 - **Composite post-quantum signatures (`.rqlic` licenses and replay tapes):** Offline commercial `.rqlic` licenses and recorded automation intent tapes both verify a composite classical + post-quantum signature combining **`Ed25519`** (strict canonical verification) and NIST FIPS 205 **`SLH-DSA-SHA2-128s`** stateless hash-based post-quantum signatures under disjoint signing contexts; both signatures must pass independently before admission.
 
 ## 6. AI Agent and Automation Containment
@@ -79,6 +79,16 @@ When driven via `--mcp` or `serve --headless`, Reach Quantum treats the AI agent
 - **Single capability admission gate:** Every CLI, daemon, MCP, and replay operation traverses one central grant checker (`observe`, `act`, `navigate`, `script`, `network`, `storage`, `capture`, `record`, `profile`, `emulate`). `--read-only` and `--empty-grants` narrow session authority monotonically and cannot be widened by subsequent calls.
 - **Per-call 64-bit nonce data fencing:** Untrusted page content returned to MCP tools is wrapped in `<<<UNTRUSTED_PAGE_CONTENT_<hex16>>>>` delimiters with embedded prefix escaping to prevent prompt-injection fence breakouts.
 - **Source-redacted recordings and post-quantum signed replay:** Password inputs (detected via both `<input type="password">` `masked: true` semantics and sensitive parameter names) are redacted (`[REDACTED_AT_SOURCE]`) before entering recorded intent streams or PNG screenshots, and `replay` refuses unsigned tapes fail-closed unless verified with a composite `Ed25519` + `SLH-DSA-SHA2-128s` key via `--verify-key <key.pub|128-hex>` (or explicit local `--allow-unsigned`).
+
+## 7. Evaluating a Closed-Source Alpha Independently (Zero Blind Trust)
+
+Reach Quantum is developed by **Kall Innovations, LLC** (Austin, TX) and distributed as closed-source evaluation binaries during Public Alpha 1. It has **not** yet undergone an independent third-party security audit. We do not ask evaluators for blind trust:
+
+- **Do not use Public Alpha 1 for banking or primary personal/corporate accounts.** Evaluate it inside a disposable VM, container, or isolated test user account if you want strict separation from your daily host.
+- **No `curl | sh` installers:** Download the release archive and `SHA256SUMS.txt` directly from GitHub Releases and verify the SHA-256 checksum locally before extracting.
+- **Verify zero wrapped browser engines:** Run `otool -L` (macOS), `ldd` (Linux), or `dumpbin /dependents` (Windows) on `reach-quantum` to confirm zero Chromium/Blink, WebKit, Gecko, V8, SpiderMonkey, Servo, or CEF shared libraries.
+- **Verify zero telemetry and zero phone-home:** Launch with `--no-network` or monitor under `tcpdump`, `lsof -i`, or a local firewall (`Little Snitch` / `pf` / `nftables`). Reach Quantum initiates zero analytics, telemetry, crash-upload, update-check, or license-server requests; its 60-day alpha evaluation window is checked strictly offline.
+- **Verify sandbox and vault claims locally:** Inspect the plain-text `verify.sh` / `verify.ps1` scripts and run Proof `03-cookie-vault` (1-bit ciphertext tamper rejection + zero plaintext bytes) and Proof `05-headless-mcp` (`--empty-grants` `-32001 DENIED`).
 
 ## Vulnerability Disclosure
 

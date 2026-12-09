@@ -2,17 +2,21 @@
 
 Every headline resource, idle-CPU, security, and standards-conformance figure for Reach Quantum is either directly reproducible on your own machine through the bundled verification scripts (`verify.sh` and `verify.ps1`) or measured against unfiltered upstream browser test suites (`tc39/test262` and `wpt.fyi`).
 
-## 1. Resource Footprint vs. Google Chrome (Apple M4)
+## 1. Resource Footprint vs. Google Chrome (Apple M4 & Linux, Full Multi-Process)
 
-Measured on Apple M4 using `./verify.sh --vs-chrome` across identical local HTML5/CSS/JS fixture tabs:
+Measured on Apple M4 using `./verify.sh --vs-chrome --online` across identical local HTML5/CSS/JS fixture tabs with full OS multi-process isolation enabled (Host, Network, and isolated Content OS processes):
 
-| Metric | Reach Quantum | Google Chrome 158 | Ratio |
+| Metric | Reach Quantum (Multi-PID) | Google Chrome 158 | Ratio |
 | :--- | :--- | :--- | :--- |
-| Application binary size | `36.3 MB` | `1,493.3 MB` | `41.1x` smaller |
-| Cold startup time | `222 ms` | `451 ms` | `2.03x` faster |
-| Single-tab RSS (JS dashboard active) | `31.4 MiB` | Multi-process baseline | Low cold footprint |
-| 5-tab total process-tree RSS | `43.0 MiB` | `861.2 MiB` (10 processes) | `20.0x` lower RSS |
+| Application binary size | `37.3 MB` | `1,493.3 MB` | `40.0x` smaller |
+| Cold startup time (multi-process) | `360 ms` | `878 ms` | `2.44x` faster |
+| Total process-tree RSS (all live OS PIDs) | `117.2 MiB` (`4` processes) | `863.8 MiB` (`10` processes) | `7.4x` lower RSS |
 | 10-second idle CPU (5 tabs open) | `0.0%` (`0 ms`) | Periodic background wakeups | Zero idle wakeups |
+
+Additional verified multi-process baselines via unmodified `./verify.sh --no-chrome` / `.\verify.ps1 -NoChrome` (all `6 / 6 PASS`, `0` warnings, `0` orphan processes):
+- **Linux `x86_64`:** `36.8 MB` stripped binary, **`508 ms`** cold start, **`117.4 MiB`** total RSS (`4` OS processes), **`0.0%` (`0 ms`)** 10s idle CPU.
+- **Linux `arm64` (Ubuntu 22.04 `GLIBC <= 2.35`):** `33.4 MB` stripped binary, **`232 ms`** cold start, **`111.3 MiB`** total RSS (`4` OS processes), **`0.0%` (`0 ms`)** 10s idle CPU.
+- **Windows `x86_64` (Windows 11):** `38.4 MB` binary, **`749 ms`** cold start, **`103.1 MiB`** total RSS (`4` OS processes), **`0.0%` (`0 ms`)** 10s idle CPU.
 
 ### Fair Comparison Methodology
 
@@ -26,9 +30,11 @@ When `--vs-chrome` (or `-VsChrome` on Windows) is enabled, the verification harn
 
 Browser background wakeups (timers, telemetry ticks, garbage-collection sweeps, and animated UI polling) prevent modern CPUs from entering deep package sleep states. On macOS, Apple's public *"Switch to Safari"* benchmark campaign highlights the real-world battery impact of browser efficiency, citing up to 5 extra hours of wireless 1080p video streaming battery life in Safari compared to Chrome on MacBook Air.
 
-We do not extrapolate unmeasured video-playback hour estimates from synthetic tests. Instead, Reach Quantum enforces a strict zero-work idle invariant that you can measure directly on your hardware in 10 seconds via Proof `02-zero-idle-cpu`: when 5 open tabs are at rest with no pending network bytes, script timers, or active animations, the entire Reach Quantum process tree consumes **`0.0%` (`0 ms`) CPU** with zero background wakeups alongside **`43.0 MiB`** of total RAM on Apple M4.
+We do not extrapolate unmeasured video-playback hour estimates from synthetic tests. Instead, Reach Quantum enforces a strict zero-work idle invariant that you can measure directly on your hardware in 10 seconds via Proof `02-zero-idle-cpu`: when 5 open tabs are at rest with no pending network bytes, script timers, or active animations, the entire 4-process Reach Quantum tree consumes **`0.0%` (`0 ms`) CPU** with zero background wakeups alongside **`117.2 MiB`** of total RAM on Apple M4 (`103.1 MiB` on Windows `x86_64`, `111.3 MiB` on Linux `arm64`).
 
 ## 2. Running the Local Self-Verification Pack
+
+All verification scripts are plain-text and inspectable in this repository — no `curl | sh` installer is used. Before running any binary, you can also verify independently that there are zero wrapped engines (`otool -L` on macOS, `ldd` on Linux, `dumpbin /dependents` on Windows) and zero background network phone-home (`tcpdump` / `lsof -i`).
 
 ### macOS and Linux
 
@@ -80,22 +86,24 @@ Many experimental engines report pass rates over curated subsets of specificatio
 
 ### Official Web Platform Tests (`wpt.fyi` Full Corpus)
 
-- **Full-corpus unfiltered score:** **`2,071,317 / 2,275,702` subtests passed (`91.02%`)** across all **127,969** upstream WPT test files.
-- **Stability under adversarial edge cases:** **`0` hangs** across the entire 2.27-million-subtest run (`1` offscreen-canvas worker crash on `2d.gradient.interpolate.zerosize.strokeText.worker.html`).
+- **Full-corpus unfiltered score:** **`2,074,481 / 2,275,702` subtests passed (`91.16%`)** across all **127,969** upstream WPT test files (alternative `2,212,670` denominator: **`93.75%`**).
+- **Stability under adversarial edge cases:** **`0` crashes and `0` hangs** across the entire 2.27-million-subtest run.
 
 | WPT Subtree | Reach Quantum Score | Upstream `wpt.fyi` Context |
 | :--- | :--- | :--- |
-| **Full WPT Corpus (127,969 tests)** | **`2,071,317 / 2,275,702` (`91.02%`)** | `0` hangs (`1` offscreen-canvas worker crash) |
-| **`WebCryptoAPI`** | **`70,407 / 70,802` (`99.4%`)** | Ahead of Ladybird (`67,145`), Chrome (`55,952`), Firefox (`52,508`), and Safari (`47,878`) |
-| **`wasm`** | **`191,608 / 192,213` (`99.7%`)** | `+3,675` subtests ahead of Safari, running 100% interpreted under `W^X` |
-| **`cookies`** | **`82.8%`** | RFC 6265bis encrypted jar, ahead of Safari |
+| **Full WPT Corpus (127,969 tests)** | **`2,074,481 / 2,275,702` (`91.16%`)** | **`0` crashes, `0` hangs** |
+| **`WebCryptoAPI`** | **`70,408 / 70,802` (`99.4%`)** | Ahead of Ladybird (`67,145`), Chrome (`55,952`), Firefox (`52,508`), and Safari (`47,878`) |
+| **`wasm`** | **`191,768 / 192,213` (`99.8%`)** | Ahead of Ladybird (`191,654`) and `+3,835` subtests ahead of Safari, running 100% interpreted under `W^X` |
+| **`streams` / `IndexedDB`** | **`4,906 / 5,800` (`84.6%`) / `4,887 / 5,887` (`83.0%`)** | Ahead of Ladybird on both (`4,334` and `4,516`) |
+| **`cookies`** | **`82.5%`** | RFC 6265bis encrypted jar, ahead of Safari |
 | **`domparsing`** | **`2,181 / 3,757` (`58.1%`)** | Ahead of Ladybird (`2,067`) and `>2.5x` Firefox (`867`) and Safari (`806`) |
-| **7 Combined Security Subtrees** | **`90,090 / 101,517` (`88.74%`)** | `WebCryptoAPI`, `cookies`, `cors`, `referrer-policy`, `mixed-content`, `content-security-policy`, `fetch` |
+| **7 Combined Security Subtrees** | **`90,867 / 101,517` (`89.51%`)** | `WebCryptoAPI`, `cookies`, `cors`, `referrer-policy` (`78.1%`), `mixed-content`, `content-security-policy`, `fetch` |
 
-### Unmodified Speedometer 3.1 (Apple M4, Zero-JIT)
+### Unmodified Speedometer 3.1 (Apple M4, Zero-JIT, Full Multi-Process)
 
-- **Official iframe runner (`0` patches to upstream Speedometer 3.1):** **`16 / 20`** suites complete (**`15 / 20`** with `0` JavaScript errors; `1,395.4 ms` 15-suite geometric mean, no-JIT score **`0.72`** — `3.12x` faster than early alpha).
-- **Trade-off context:** Reach Quantum deliberately omits a JIT compiler to preserve strict `W^X` (`0` `RWX` pages), `222 ms` cold startup, and `20.0x` lower memory footprint. Compute-heavy tight-loop JS benchmarks run slower than multi-tier C++/assembly JITs such as V8, and ongoing zero-JIT bytecode VM and DOM-bridge optimizations continue in each alpha release.
+- **Official iframe runner (`0` patches to upstream Speedometer 3.1):** **`20 / 20`** suites complete — **`20 / 20` with `0` JavaScript errors!** All-20 geometric mean **`1,457.69 ms`**, overall no-JIT score **`0.686`** (`0.6860` — **`3.5x`** faster than early alpha across common suites, running full OS multi-process isolation).
+- **Encrypted `.dbc` precompiled script bytecode cache:** Delivers **`14.4x` faster warm script startup** (`3.36x` full-page reload) with `0 B` cold disk I/O and versioned ISA fingerprinting while keeping content memory strictly `W^X`.
+- **Trade-off context:** Reach Quantum deliberately omits a JIT compiler to preserve strict `W^X` (`0` `RWX` pages), fast cold starts, and `7.4x` lower multi-process memory footprint. Compute-heavy tight-loop JS benchmarks run slower than multi-tier C++/assembly JITs such as V8, and ongoing zero-JIT bytecode VM and DOM-bridge optimizations continue in each alpha release.
 
 ## 4. Cryptographic Test Vector and Security Verification
 
