@@ -433,7 +433,7 @@ emit_reports() {
 ## Upstream Conformance & Cryptographic Standards
 
 - **WPT Full Corpus & Visual CSS Reftests:** Published methodology and unfiltered scores in \`docs/benchmarks.md\` (${P6_WPT_NOTE})
-- **ECMAScript Test262 (ES2024/2025):** Published methodology and unfiltered scores in \`docs/benchmarks.md\` (${P6_T262_NOTE})
+- **ECMAScript Test262 (ES2024/2025):** Run it yourself against an upstream Test262 checkout with \`--test262-dir\`; no published score in this alpha (${P6_T262_NOTE})
 - **C2SP/Google Project Wycheproof & NIST ACVP:** Continuously verified against upstream Wycheproof (\`Ed25519\`, \`XChaCha20-Poly1305\`, \`HKDF-SHA-256\`, \`HMAC-SHA-256\`) and NIST ACVP (FIPS 203 \`ML-KEM-768\`, FIPS 205 \`SLH-DSA-SHA2-128s\`) vectors.
 EOF
 
@@ -1080,7 +1080,7 @@ if [ -n "${WPT_DIR}" ]; then
 fi
 
 if [ -n "${TEST262_DIR}" ]; then
-  P6_T262_NOTE="supplied --test262-dir=${TEST262_DIR} (see docs/benchmarks.md)"
+  P6_T262_NOTE="supplied --test262-dir=${TEST262_DIR}"
 fi
 echo "  -> ${P6_STATUS}: Reach=${P6_RQ_MICRO}; Chrome=${P6_CH_MICRO}"
 

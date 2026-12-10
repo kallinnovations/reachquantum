@@ -58,11 +58,12 @@ the longest time the browser window was unable to respond before each click, fiv
 ### Hidden tabs shrink
 <!-- launch-trim TE5 wave w4 -->
 
-A tab you have not looked at for 5 minutes is frozen and gives most of its memory back. A hidden CNN tab drops from
-about 165 MB to about 35 MB. When you switch back to it, it comes back as you left it.
+A tab you have not looked at for 5 minutes is frozen and gives most of its memory back. After five minutes hidden, a CNN
+tab drops from about 165 MB to about 35 MB. When you switch back to it, it comes back as you left it.
 
-*Measured on a Linux server, 2026-12-09:* cnn.com loaded, then hidden; memory of that tab's process before and after,
-five runs.
+*Measured on a Linux server, 2026-12-09:* cnn.com loaded, then hidden; memory of that tab's process before it was
+hidden and after it was frozen, five runs. For the measurement the 5-minute wait was shortened to 5 seconds; with the
+default setting the same drop comes 5 minutes after you hide the tab.
 
 ### Stop works on a runaway page
 <!-- launch-trim TE6 wave w4 -->

@@ -295,7 +295,7 @@ function Write-Reports {
 ## Upstream Conformance & Cryptographic Standards
 
 - **WPT Full Corpus & Visual CSS Reftests:** Published methodology and unfiltered scores in ``docs/benchmarks.md`` ($($State.p6_wpt_note))
-- **ECMAScript Test262 (ES2024/2025):** Published methodology and unfiltered scores in ``docs/benchmarks.md`` ($($State.p6_t262_note))
+- **ECMAScript Test262 (ES2024/2025):** Run it yourself against an upstream Test262 checkout with ``-Test262Dir``; no published score in this alpha ($($State.p6_t262_note))
 - **C2SP/Google Project Wycheproof & NIST ACVP:** Continuously verified against upstream Wycheproof (``Ed25519``, ``XChaCha20-Poly1305``, ``HKDF-SHA-256``, ``HMAC-SHA-256``) and NIST ACVP (FIPS 203 ``ML-KEM-768``, FIPS 205 ``SLH-DSA-SHA2-128s``) vectors.
 "@
     Set-Content -Path $Out -Value $md -Encoding UTF8
