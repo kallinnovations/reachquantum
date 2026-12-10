@@ -108,27 +108,27 @@ Reach Quantum's pure-Rust cryptographic stack and untrusted-input parsers are ve
 | Outcome | Result | Measured on |
 | :--- | :--- | :--- |
 | A busy page never freezes the window | Scrolling the page and its inner panels, selecting, copying and clicking all work while the page's script is stuck; the selection answers in about `25 ms` during a 5-second page freeze | A Linux server, 2026-12-10 |
-| Your input goes first | First keypress on GitHub registered in `0.23 s` instead of `7.2 s` | A Linux server under load, 2026-12-10 |
-| Background tabs cost almost nothing | Hidden CNN and BBC tabs together: `92%` → `3%` of a CPU core over 60 seconds; a frozen tab uses no CPU on macOS, Windows and Linux | A Linux server under load, 2026-12-09; the frozen state on a MacBook Air, a Windows 11 laptop and a Linux server, 2026-12-09 and 2026-12-10 |
+| Your input goes first | First keypress on a large, script-heavy sample page registered in `0.23 s` instead of `7.2 s` | A Linux server under load, 2026-12-10 |
+| Background tabs cost almost nothing | Two hidden tabs of busy sample news pages together: `92%` → `3%` of a CPU core over 60 seconds; a frozen tab uses no CPU on macOS, Windows and Linux | A Linux server under load, 2026-12-09; the frozen state on a MacBook Air, a Windows 11 laptop and a Linux server, 2026-12-09 and 2026-12-10 |
 | The window stays smooth under load | Worst browser stall before a click with 40 busy background tabs: about `45 ms` → about `7 ms` | An Apple silicon MacBook Air, 2026-12-10 |
-| Hidden tabs shrink | A CNN tab hidden for 5 minutes: about `165 MB` → about `35 MB`; restored when you switch back | A Linux server, 2026-12-09 |
+| Hidden tabs shrink | A heavy sample news page hidden for 5 minutes: about `165 MB` → about `35 MB`; restored when you switch back | A Linux server, 2026-12-09 |
 | Stop works on a runaway page | After 10 seconds without an answer, the notice offers Stop script, then Close tab; Stop script halts the page's scripts and the page stays readable | Tested 2026-12-09 |
 | Idle costs nothing | A still page does no work: `0.0%` (`0 ms`) CPU | Windows 11 and Ubuntu 24.04, Intel Core i9-9900X, 2026-12-06 (Section 1) |
-| Scripts compile on spare cores | Microsoft sign-in, first visit: `4.8 s` of page-thread CPU instead of `7.5 s` | A Linux server under load, 2026-12-10 |
-| Post-quantum badge | Shown when the page was loaded with `X25519MLKEM768` (cloudflare.com, wikipedia.org, news.ycombinator.com); not shown otherwise (www.gnu.org) | A MacBook Air, 2026-12-10 |
+| Scripts compile on spare cores | A script-heavy sample sign-in page, first visit: `4.8 s` of page-thread CPU instead of `7.5 s` | A Linux server under load, 2026-12-10 |
+| Post-quantum badge | Shown when the page was loaded with `X25519MLKEM768`; not shown otherwise (checked on sample pages served with and without it) | A MacBook Air, 2026-12-10 |
 
 ### Receipts
 
 Each row above has a measurement receipt kept by Kall Innovations: the build, the machine, the pages, the method and the raw timings. The receipts record numbers only; they keep no copies of the pages measured.
 
 1. **Busy page, selection during a freeze** (a Linux server, 2026-12-10): the 5-second script on the [busy page](../examples/busy.html); time from pointer movement to the updated selection on screen while the script ran, best of three runs.
-2. **First keypress on GitHub** (a Linux server under load, 2026-12-10): release builds, live github.com; a key sent as soon as the page first appeared; time until the page received it, two runs with and two without the change.
-3. **Hidden CNN and BBC tabs** (a Linux server under load, 2026-12-09): release builds, live cnn.com and bbc.com; CPU of the two hidden tabs together over 60 seconds, three runs with and three without the change. The frozen state reads zero CPU on a MacBook Air (2026-12-09), a Windows 11 laptop (2026-12-10) and a Linux server (2026-12-09).
+2. **First keypress on a script-heavy page** (a Linux server under load, 2026-12-10): release builds, a large live sample page; a key sent as soon as the page first appeared; time until the page received it, two runs with and two without the change.
+3. **Two hidden news tabs** (a Linux server under load, 2026-12-09): release builds, two busy live sample news pages; CPU of the two hidden tabs together over 60 seconds, three runs with and three without the change. The frozen state reads zero CPU on a MacBook Air (2026-12-09), a Windows 11 laptop (2026-12-10) and a Linux server (2026-12-09).
 4. **40 busy background tabs** (an Apple silicon MacBook Air, 2026-12-10): the longest browser stall before each click, five runs with and five without the change.
-5. **Hidden CNN tab memory** (a Linux server, 2026-12-09): memory of the tab's process before it was hidden and after it was frozen, five runs alternating with and without the freeze; for the measurement the 5-minute wait before freezing was shortened to 5 seconds.
+5. **Hidden tab memory** (a Linux server, 2026-12-09): a heavy live sample news page; memory of the tab's process before it was hidden and after it was frozen, five runs alternating with and without the freeze; for the measurement the 5-minute wait before freezing was shortened to 5 seconds.
 6. **Stop on a runaway page** (2026-12-09): a script that never ends, then Stop script; the page checked for further script work, and for scrolling, selection and links.
 7. **Idle** (Windows 11 and Ubuntu 24.04, 2026-12-06): proof `02-zero-idle-cpu` in Section 1, which you can run yourself.
-8. **Background script compiling** (a Linux server under load, 2026-12-10): page-thread CPU on a first visit to login.live.com with a fresh profile, until the page was first idle; median of three runs with and three without spare-core compiling.
+8. **Background script compiling** (a Linux server under load, 2026-12-10): page-thread CPU on a first visit to a script-heavy live sample sign-in page with a fresh profile, until the page was first idle; median of three runs with and three without spare-core compiling.
 9. **Post-quantum badge** (a MacBook Air, 2026-12-10): the badge checked on four sites, and the key exchange each site used confirmed with an independent OpenSSL client.
 
 ## 6. Architecture Facts
