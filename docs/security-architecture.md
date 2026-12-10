@@ -10,19 +10,17 @@ Reach Quantum removes all three surfaces structurally:
 
 - **Pure-Rust `#![no_std]` and `#![forbid(unsafe_code)]` core engine:** The HTML5/CSS/layout pipeline, DOM tree, painting, Reach Script™ bytecode VM, WebAssembly structured interpreter, QUIC/HTTP/3 stack, and DOBJ IPC codecs<!-- launch-trim FORBID-CODECS w5: add "image and video decoders, font rasteriser," only if the w5 forbid sweep lands them --> are built in safe Rust with **`#![no_std]`** (no OS standard library dependency) and **`#![forbid(unsafe_code)]`** (compiler-enforced ban on unsafe memory operations). They work alongside widely used, permissively licensed Rust crates (`html5ever`, `taffy`, `rustybuzz`, `tiny-skia`, `wgpu`, `winit`, `RustCrypto`, each listed with its notice in `THIRD-PARTY-NOTICES.txt`), and the engine isolates platform FFI strictly to thin OS windowing, GPU, and sandbox shims with zero C or C++ content decoders.
 - **Strict `W^X` / Always NX memory (zero JIT):** Under **`W^X`** (write-xor-execute, also known as Always NX because data pages remain permanently non-executable), no page of virtual memory in a content process is ever simultaneously writable and executable, and writable pages can never transition to executable at runtime. JavaScript and WebAssembly run through interpreters with zero runtime machine-code generation.
-- **Fixed-function GPU scene rendering (no untrusted shaders):** Content processes never submit arbitrary WebGL or WebGPU shader programs to kernel graphics drivers. Instead, they publish declarative DOBJ layout and paint primitives composited through pre-compiled, fixed-function Metal, Vulkan, or Direct3D pipelines (owned by the Host compositor on desktop, and by the dedicated `BERenderingProcess` on iOS BrowserEngineKit).
+- **Fixed-function GPU scene rendering (no untrusted shaders):** Content processes never submit arbitrary WebGL or WebGPU shader programs to kernel graphics drivers. Instead, they publish declarative DOBJ layout and paint primitives composited through pre-compiled, fixed-function Metal, Vulkan, or Direct3D pipelines (owned by the Host compositor on desktop, and, in the coming iOS build's design, by a dedicated `BERenderingProcess`).
 
 ## 2. Multi-Process Privilege Separation (Desktop vs. iOS)
 
 Every Reach Quantum browsing session isolates untrusted web content from networking, credentials, and host OS authority across distinct OS processes:
 
-- **Desktop (macOS, Linux, Windows — 3 OS process roles):** The **Host process** owns native OS windowing, UI chrome, the fixed-function Metal/Vulkan/Direct3D GPU compositor, profile vault keys, and the CLI/MCP capability admission gate. A dedicated **`--role network`** process owns all sockets, TLS/QUIC, `HttpOnly` cookies, and `CORB`. Each tab and each cross-origin `<iframe>` runs in its own sandboxed **`--role content`** OS process.
-<!-- launch-alt PROCESS-ROLES (the release smoke's process list decides, per OS): if an OS's release build does not show separate Host, network and content processes, replace this bullet's lead for that OS with "Desktop (<OS>): page content, networking and the browser window each run in their own process." and drop "sandboxed" unless that OS's smoke receipt shows the sandbox. -->
-
-- **iOS (Apple BrowserEngineKit — 4 OS process roles):** Runs Apple's mandatory four-process split with an additional dedicated GPU process: `Host`, `BENetworkingProcess` (Network), `BERenderingProcess` (Render), and `BEWebContentProcess` (Content).
+- **Desktop (macOS, Linux, Windows — 3 OS process roles):** The **Host process** owns native OS windowing, UI chrome, the fixed-function Metal/Vulkan/Direct3D GPU compositor, profile vault keys, and the CLI/MCP capability admission gate. A dedicated **`--role network`** process owns all sockets, TLS/QUIC, `HttpOnly` cookies, and `CORB`. Each tab and each cross-origin `<iframe>` runs in its own sandboxed **`--role content`** OS process. The Host process itself is not sandboxed.
+- **iOS (coming; Apple BrowserEngineKit design):** The coming iOS build is designed for Apple's four-process split with a dedicated GPU process: `Host`, `BENetworkingProcess` (Network), `BERenderingProcess` (Render), and `BEWebContentProcess` (Content). Process isolation on iOS is not yet verified, and we claim it only once it is.
 
 ```text
-Desktop (macOS / Linux / Windows):              iOS (BrowserEngineKit):
+Desktop (macOS / Linux / Windows):              iOS design (coming):
 +-----------------------------------+           +-------------------------------+
 |    Host Process (UI + Fixed-Fn    |           |         Host Process          |
 |  Metal/Vulkan/D3D GPU Compositor, |           | UI chrome, keys, origin locks |
@@ -55,20 +53,16 @@ All inter-process communication uses **DOBJ format**, Reach Quantum's determinis
 
 ## 3. OS Kernel Sandboxing and Hardware Mitigations
 
-Memory safety in Rust is backed by mandatory OS kernel sandboxes so a logic bug in a content process still hits an OS wall:
+Memory safety in Rust is backed by mandatory OS kernel sandboxes on every page-content and network process, so a logic bug in a content process still hits an OS wall. The Host process, which owns the window, is not sandboxed.
 
 | Platform | Kernel Process Sandbox | Dynamic Code (`W^X`) Enforcement | Hardware Mitigations |
 | :--- | :--- | :--- | :--- |
 | **macOS** | **macOS Seatbelt (Apple's kernel process sandbox)** denying network sockets, arbitrary file reads/writes, and Mach service lookups | Seatbelt `(deny dynamic-code-generation)` + no `MAP_JIT` | Apple Silicon `W^X` page hardware |
-| **iOS** | **iOS BrowserEngineKit mandatory OS sandbox** (`BEWebContentProcess`, `BENetworkingProcess`, `BERenderingProcess`) | Zero JIT / extended-VA entitlements requested | `arm64e` **`PAC`** (Pointer Authentication Codes) + A19 **`MIE`/`MTE`** (hardware memory tagging) |
-| **Linux** | **`--role content`:** fail-closed **`seccomp-bpf`** (`TSYNC`, blocking sockets, file opens, `execve`) + **`Landlock`** (Linux 5.13+). **`--role network`:** **`Landlock`** VFS confinement (read-only CA certs/DNS + scoped profile dir only) + default-deny `x86_64`/`aarch64` **`seccomp-bpf`** (`TSYNC`) allowlist | `seccomp-bpf` (`TSYNC`) denies `mmap` / `mprotect` / `pkey_mprotect` with `PROT_EXEC` in both Content and Network processes | `NX` page tables |
+| **iOS** (coming) | Designed for the iOS BrowserEngineKit sandbox (`BEWebContentProcess`, `BENetworkingProcess`, `BERenderingProcess`); not yet verified | Zero JIT / extended-VA entitlements requested | `arm64e` **`PAC`** (Pointer Authentication Codes) + A19 **`MIE`/`MTE`** (hardware memory tagging) |
+| **Linux** | **`--role content`:** fail-closed **`seccomp-bpf`** (`TSYNC`, blocking sockets, file opens, `execve`), plus **`Landlock`** where the kernel supports it (Linux 5.13+). **`--role network`:** **`Landlock`** VFS confinement where the kernel supports it (read-only CA certs/DNS + scoped profile dir only) + default-deny `x86_64`/`aarch64` **`seccomp-bpf`** (`TSYNC`) allowlist | `seccomp-bpf` (`TSYNC`) denies `mmap` / `mprotect` / `pkey_mprotect` with `PROT_EXEC` in both Content and Network processes | `NX` page tables |
 | **Windows** | **`--role content`:** zero-capability **Windows AppContainer** (`TokenIsAppContainer == 1`, Protected owner+AppContainer pipe DACL) + creation-time **`WIN32K_SYSTEM_CALL_DISABLE`** + `/DELAYLOAD` GUI DLLs (never mapping `user32`/`gdi32`/`ole32`) + Job Objects (`ACTIVE_PROCESS_LIMIT=1`, `ProcessMemoryLimit`, `UILIMIT_ALL`). **`--role network`:** Restricted Token at **Low Integrity Level (`S-1-16-4096`)** + `Win32k` disable + Job Objects + Protected owner-only profile DACL (refusing symlinks/junctions) | Creation-time `PROHIBIT_DYNAMIC_CODE_ALWAYS_ON` + `STRICT_HANDLE_CHECK` + `IMAGE_LOAD_NO_REMOTE \| NO_LOW_LABEL` + `FONT_DISABLE_NONSYSTEM` + `EXTENSION_POINT_DISABLE` | Hardware DEP / `ACG` (Arbitrary Code Guard) |
 
-<!-- launch-alt SANDBOX (the release smoke decides per OS which row stays). For any desktop OS whose release smoke receipt does not show the sandbox, replace that OS's row with the matching row below, and change the sentence above the table to "Memory safety in Rust is paired with process separation; where the OS sandbox is shown below, a logic bug in a content process still hits an OS wall:".
-| **macOS** | Page content, networking and the browser window run in separate processes | No JIT: JavaScript and WebAssembly generate no machine code at runtime | Apple Silicon `W^X` page hardware |
-| **Linux** | Page content, networking and the browser window run in separate processes | No JIT: JavaScript and WebAssembly generate no machine code at runtime | `NX` page tables |
-| **Windows** | Page content, networking and the browser window run in separate processes | No JIT: JavaScript and WebAssembly generate no machine code at runtime | Hardware DEP |
--->
+Measured on release builds, 2026-12-10, on macOS 27 (Apple M4), Windows 11 (build 26300) and Ubuntu 24.04: two tabs, one of them with a cross-origin `<iframe>`, ran as five processes (the Host, the network process, and three content processes: one per tab and one for the iframe), and every process except the Host was inside its sandbox. On macOS the content processes were denied fork, network, JIT, file writes and Mach service lookups; on Windows they ran in a zero-capability AppContainer, with the network process at low integrity; on Linux every child ran under a seccomp filter.
 
 ## 4. Site Isolation and Side-Channel Mitigations
 
