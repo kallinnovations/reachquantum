@@ -2,21 +2,18 @@
 
 Reach Quantum™ is a free, closed-source independent web browser written in Rust by **Kall Innovations, LLC** (Austin, TX). It is not a fork or wrapper around Chromium/Blink, WebKit, or Gecko; it contains zero GPL or LGPL code and zero MPL-licensed engine code (only Mozilla's standard MPL-2.0 Public Suffix List and CA root data tables are bundled, along with permissive Rust crates and MIT/BSD-licensed components documented in full in [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt)).
 
-People like to say the web browser is the new operating system. If that's true, we thought ours deserved a real
-kernel. As it happens, we had one lying around in the basement: a modern, priority-based, preemptive multitasking
-kernel, written in Rust. So we adapted it to our browser and called it Third Eye.
-
-What that gives you: a busy page never takes the window down with it, so you can still scroll, select, copy and
-click, and tabs you are not looking at cost next to nothing. The measured outcomes, and how to see them yourself, are
-in [`docs/third-eye.md`](./docs/third-eye.md).
-
 > **Alpha 1 Security & Evaluation Note:** Public Alpha 1 is a closed-source engineering preview and has not yet undergone an independent third-party security audit. **Do not use Alpha 1 for online banking or primary accounts.** We do not ask for blind trust and we do not ship `curl | sh` installers: download the release archives and `SHA256SUMS.txt` directly from [Releases](../../releases) *(macOS builds are signed with Kall Innovations' Apple Developer ID and notarized by Apple; Windows Alpha 1 builds are not yet code-signed, so SmartScreen may warn on first run)*, run inside a disposable VM or container if you prefer, inspect the plain-text [`verify.sh`](./verify.sh) / [`verify.ps1`](./verify.ps1) scripts yourself, and verify with `otool -L` / `ldd` and `tcpdump` / `lsof` that there are zero wrapped browser engines and **zero telemetry, analytics, or network phone-home**.
 
 Kall Innovations needed a browser engine that met strict security, memory and architectural standards, so we built one from scratch in Rust. That let us rethink what a daily-driver web browser can be: practical on real websites, with memory-safe zero-JIT security, post-quantum cryptography, process containment, better tab handling and built-in automation for AI agents and scripts. Several upcoming capabilities remain unannounced, and core elements of the technology are patent pending.
 
 ### What Sets Reach Quantum Apart
 
-- **Third Eye.** The kernel described above keeps the window in charge of the pages. What you notice is [below](#third-eye-what-you-notice), and the details are in [`docs/third-eye.md`](./docs/third-eye.md).
+- **Third Eye.** People like to say the web browser is the new operating system. If that's true, we thought ours
+  deserved a real kernel. As it happens, we had one lying around in the basement: a modern, priority-based,
+  preemptive multitasking kernel, written in Rust. So we adapted it to our browser and called it Third Eye. What that
+  gives you: a busy page never takes the window down with it, so you can still scroll, select, copy and click, and
+  tabs you are not looking at cost next to nothing. What you notice is [below](#third-eye-what-you-notice); the
+  measured outcomes, and how to see them yourself, are in [`docs/third-eye.md`](./docs/third-eye.md).
 - **Isolation by component.** Page content, networking and the browser window each run in their own process, with a separate content process for each tab and each cross-origin frame. On macOS, Windows and Linux, every page-content and network process runs inside the operating system's own sandbox: Seatbelt on macOS, an AppContainer with no capabilities on Windows (networking runs at low integrity), and seccomp on Linux, with Landlock where the kernel has it. The browser window's own process is not sandboxed. Measured on release builds, 2026-12-10.
 - **An engine with no operating system inside it.** 95 of our 108 crates are `#![no_std]`: they use no operating-system library at all. Only the thin platform shell that opens the window and talks to the operating system uses one. That means the page engine cannot open a file, a socket or a clock by itself; every one of those goes through the shell. It also means the same engine code runs on every platform, and a new platform needs a new shell, not a new engine. Measured 2026-12-10.
 - **We own the stack.** We wrote, or own and maintain in our tree, the engine end to end: DOM, CSS, style, inline layout, painting, the JavaScript and WebAssembly engines, TLS, QUIC and HTTP/3, image and video decoding, and font rasterising. Some of it began as open-source projects that we now carry in our tree with our changes, under their licences; [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt) lists each one. Third-party code provides the window-system and GPU API layers, cryptographic primitives and certificate checks. Counting only the crates that ship in the browser: on macOS, 104 of our own, 44 carried in our tree with our changes, and 152 third-party packages; on Windows, 103, 44 and 154; on Linux, 102, 45 and 172 (counted 2026-12-10).
