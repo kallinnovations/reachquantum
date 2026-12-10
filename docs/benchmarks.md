@@ -140,7 +140,6 @@ These describe the code, not a measurement of speed. Each was counted on 2026-12
 | Crates of our own in the browser, all platforms together | `102` |
 | Our crates built `#![no_std]` (no operating-system library) | `89` of `102`; `5` more are `no_std` in some builds; the rest are the desktop shell and platform glue |
 | Our crates compiled with `#![forbid(unsafe_code)]` | `68` of `102`, including every page-engine crate, the JavaScript and WebAssembly engines and the QUIC/HTTP/3 stack |
-| `unsafe` in Third Eye's scheduler and policy code <!-- launch-trim THIRD-EYE-CORE w5: keep this row only if w5 moves the Third Eye decision code into the shared no_std kernel; if not, delete the row --> | none; the kernel's crates are `#![no_std]`, and its only `unsafe` sits in the code that starts and hands work between processor cores |
 | `unsafe` in our own crates | about `2,100` uses, in `26` crates: memory management, SIMD, threads, and the operating-system, window and GPU glue |
 | Crates that ship in the browser, by desktop (runtime only; no build-time or macro crates) | macOS: `98` ours, `44` carried in our tree with our changes, `152` third-party packages. Windows: `97`, `44`, `154`. Linux: `96`, `45`, `172` |
 | What the third-party packages do | window-system bindings (AppKit, Win32, Wayland, X11), the GPU API layer (`wgpu`), cryptographic primitives (RustCrypto), certificate path checks (`rustls-webpki`), audio output, SVG rasterising and small utilities |

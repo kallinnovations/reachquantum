@@ -2,9 +2,11 @@
 
 People like to say the web browser is the new operating system. If that's true, we thought ours deserved a real
 kernel. As it happens, we had one lying around in the basement: a modern, priority-based, preemptive multitasking
-kernel, written in no_std Rust, with no unsafe code in its scheduler or its policies. So we adapted it to our browser
-and called it Third Eye.
-<!-- launch-trim THIRD-EYE-CORE w5: keep the line above only if w5 moves the Third Eye decision code into the shared no_std kernel. If not, the sentence becomes, word for word as in the README: "As it happens, we had one lying around in the basement: a modern, priority-based, preemptive multitasking kernel, written in Rust. So we adapted it to our browser and called it Third Eye." -->
+kernel, written in Rust. So we adapted it to our browser and called it Third Eye.
+
+Third Eye's policy core, which decides each tab's priority, is no_std Rust with no unsafe code; each operating
+system's own scheduler carries out those decisions through its priority controls.
+<!-- launch-trim THIRD-EYE-CORE w5: the sentence above stays only if w5 lands the policy core (te-s0a 75b52a64f3); if not, delete it -->
 
 Here is what it does for you. A page can be slow. It should not take the window, or your other tabs, down with it.
 

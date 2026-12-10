@@ -4,9 +4,7 @@ Reach Quantum™ is a free, closed-source independent web browser written in Rus
 
 People like to say the web browser is the new operating system. If that's true, we thought ours deserved a real
 kernel. As it happens, we had one lying around in the basement: a modern, priority-based, preemptive multitasking
-kernel, written in no_std Rust, with no unsafe code in its scheduler or its policies. So we adapted it to our browser
-and called it Third Eye.
-<!-- launch-trim THIRD-EYE-CORE w5: keep the line above only if w5 moves the Third Eye decision code into the shared no_std kernel. If not, the sentence becomes: "As it happens, we had one lying around in the basement: a modern, priority-based, preemptive multitasking kernel, written in Rust. So we adapted it to our browser and called it Third Eye." Same switch in docs/third-eye.md and the docs/benchmarks.md Architecture Facts row. -->
+kernel, written in Rust. So we adapted it to our browser and called it Third Eye.
 
 What that gives you: a busy page never takes the window down with it, so you can still scroll, select, copy and
 click, and tabs you are not looking at cost next to nothing. The measured outcomes, and how to see them yourself, are
