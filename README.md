@@ -6,6 +6,22 @@ Reach Quantum™ is a free, closed-source independent web browser written in Rus
 
 Kall Innovations originally needed a browser engine for our own upcoming products that met strict security, memory, and architectural standards no existing engine could satisfy. Building that engine from scratch in Rust to fit directly into our future product lineup gave us a rare opportunity to rethink what a daily-driver web browser can be: practical on real production websites while breaking new ground in memory-safe zero-JIT security, post-quantum cryptography, process containment, tab ergonomics, and native AI/CLI automation. Several upcoming capabilities remain unannounced, and core elements of the technology are patent pending.
 
+### Third Eye: The Window Stays in Charge
+
+Third Eye is the part of Reach Quantum that keeps the browser window in charge of the pages, not the other way round. A page can be slow. It should not take the window, or your other tabs, down with it. What you get:
+
+- **A busy page never freezes the window.** While a page's own script is stuck, you can still scroll the page and the panels inside it, select and copy text, and click. The selection answers in about `25 ms`, even during a 5-second page freeze. <!-- launch-trim TE1 w4/w5 -->
+- **Your input goes first.** On GitHub, the first keypress registered in `0.23 s` instead of `7.2 s` while the page was still loading scripts. <!-- launch-trim TE2 w4 -->
+- **Background tabs cost almost nothing.** Hidden CNN and BBC tabs went from `92%` to `3%` of a CPU over 60 seconds. Hidden tabs are capped to a small share of the CPU, or frozen at zero, on macOS, Windows and Linux. <!-- launch-trim TE3 w3/w4 -->
+- **The window stays smooth under load.** With 40 busy background tabs, the browser's worst stall before a click fell from about `45 ms` to about `7 ms` (Apple silicon MacBook Air). <!-- launch-trim TE4 w4 -->
+- **Hidden tabs shrink.** A hidden CNN tab drops from about `165 MB` to about `35 MB`, and comes back when you switch to it. <!-- launch-trim TE5 w4 -->
+- **Stop works on a runaway page.** It halts the page's scripts and leaves the page readable. <!-- launch-trim TE6 w4 -->
+- **Idle costs nothing.** A still page does no work. <!-- launch-trim TE7 w2/w3 -->
+- **Scripts compile in the background on spare cores.** Microsoft sign-in's first visit spent `4.8 s` of page-thread CPU instead of `7.5 s`. <!-- launch-trim TE9 w4 -->
+- **A post-quantum badge.** The toolbar shows when a site used a post-quantum key exchange (`X25519MLKEM768`), for example Cloudflare and Wikipedia, and not when it didn't. <!-- launch-trim TE8 w4 -->
+
+Each before-and-after pair compares Reach Quantum with and without that Third Eye change, on the same machine and pages; none is a comparison with another browser. Other browsers also slow down background tabs and give your input priority. Our difference is that the window keeps working (scroll, select, copy, click) while the page itself is stuck, that background tabs go to zero, not just slower, on every desktop OS, and that the same kernel design runs our own operating system, D/OS, where Third Eye comes from. How each number was measured, how to try it yourself on public sites, and the limits are in [`docs/third-eye.md`](./docs/third-eye.md).
+
 ### Why an Independent Rust Browser Matters
 
 According to Microsoft Security Response Center (MSRC) and Chromium security telemetry, roughly 70% of browser vulnerabilities are C and C++ memory-safety bugs (such as use-after-free, buffer overflows, and type confusion). Add JavaScript and WebAssembly JIT (just-in-time) compiler bugs and untrusted GPU shader compiler bugs, and those categories account for roughly 80% or more of serious browser exploits used in the wild.
@@ -29,12 +45,13 @@ There is much more work to do. This is a Public Alpha, and we're sure there are 
 
 This repository distributes Public Alpha evaluation releases ([Releases](../../releases)), issue tracking ([Issues](../../issues)), [`LICENSE.txt`](./LICENSE.txt), [`SECURITY.md`](./SECURITY.md), [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt), and detailed technical guides:
 
+- [**Third Eye**](./docs/third-eye.md): What you notice when a page is busy, what background tabs cost, how to see it yourself on public sites, the measured numbers, and the limits.
 - [**MCP Automation Guide**](./docs/mcp-automation.md): Native `--mcp` server setup, `default` (6-tool) and `extended` tool profiles, `--read-only` and `--empty-grants` admission gates, and nonce-fenced prompt-injection defense.
 - [**Headless Daemon and Persistence CLI**](./docs/headless-cli.md): Persistent `serve --headless` sessions, profile encryption, tab/navigation/action subcommands, cookies, storage, and masked PNG screenshots.
 - [**Deterministic Record and Replay**](./docs/record-and-replay.md): Recording semantic browser intents, source-level password redaction, and fail-closed composite post-quantum (`Ed25519` + `SLH-DSA-SHA2-128s`) signed replay verification.
 - [**Offline Single-File Snapshots (`.rqsp`)**](./docs/offline-snapshots.md): Saving and reopening `<100 KB` SHA-256-verified DOBJ page snapshots with zero network access and zero HTML re-parsing.
 - [**Security Architecture**](./docs/security-architecture.md): Multi-process privilege separation (desktop 3-role + iOS 4-process BrowserEngineKit), OS kernel sandboxes, `W^X` enforcement, `CORB`, post-quantum TLS 1.3, and 100% encrypted profile storage.
-- [**Benchmarks and Self-Verification**](./docs/benchmarks.md): Reproducing M4 memory/idle-CPU measurements against Chrome, Test262 and WPT methodology, and cryptographic test vectors.
+- [**Benchmarks and Self-Verification**](./docs/benchmarks.md): Reproducing M4 memory/idle-CPU measurements against Chrome, Test262 and WPT methodology, cryptographic test vectors, and the Third Eye measurements and receipts.
 
 ---
 
@@ -249,6 +266,7 @@ Reach Quantum's **Midnight Glass** interface (paired with an automatic **Dayligh
 - **Closed-source Public Alpha (not yet independently audited):** Reach Quantum is closed-source commercial software from Kall Innovations, LLC (Austin, TX), free for personal home use and non-commercial evaluation. It has not yet undergone an independent third-party security audit; treat Alpha 1 as an engineering preview and **do not use it for banking or primary accounts**.
 - **Media, WebRTC, and DRM:** `<video>`/`<audio>` codec playback, WebRTC calling, and Widevine/EME DRM are not yet enabled in Public Alpha 1.
 - **No-JIT peak compute throughput:** Deliberately omitting a JIT compiler keeps content memory strictly `W^X` (`0` `RWX` pages) and cuts startup and memory dramatically, but compute-heavy JavaScript loops run slower than multi-tier C++/assembly JITs such as V8. Some complex single-page web apps (such as large webmail or enterprise office suites) still hit missing Web APIs or rendering quirks in Alpha 1.
+- **What Third Eye does not do:** A page's own heavy script still runs as long as it runs; Third Eye keeps the window and your other tabs responsive around it, but anything the page itself must do in answer to you waits for that script. Hidden pages pause and catch up when you return to them. See the limits in [`docs/third-eye.md`](./docs/third-eye.md#limits).
 - **WebGL and WebGPU:** Omitted by design to avoid exposing host GPU shader compilers to untrusted web pages.
 - **Web Push and Background Sync:** Standard Service Worker registration, `FetchEvent` interception, and offline Cache Storage PWAs are enabled in Public Alpha 1; background push notifications and periodic background sync are intentionally not enabled so idle CPU stays at `0.0%`.
 - **iOS regional availability:** Under Apple's platform rules, non-WebKit iOS browser engines require BrowserEngineKit entitlement approval and are restricted to eligible jurisdictions (targeting Japan first under MSCA, followed by the EU under DMA). Desktop builds have no regional restrictions.

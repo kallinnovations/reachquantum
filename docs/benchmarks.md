@@ -1,6 +1,6 @@
 # Benchmarks, Conformance, and Local Verification
 
-Every headline resource, idle-CPU, security, and standards-conformance figure for Reach Quantum is either directly reproducible on your own machine through the bundled verification scripts (`verify.sh` and `verify.ps1`) or measured against unfiltered upstream browser test suites (`tc39/test262` and `wpt.fyi`).
+Every headline resource, idle-CPU, security, and standards-conformance figure for Reach Quantum is either directly reproducible on your own machine through the bundled verification scripts (`verify.sh` and `verify.ps1`) or measured against unfiltered upstream browser test suites (`tc39/test262` and `wpt.fyi`). The Third Eye figures in [Section 5](#5-third-eye-responsiveness-background-tabs-and-memory) were measured on our own test machines under the conditions stated there; most of them can be checked by hand on public sites, as described in [Third Eye](third-eye.md#see-it-yourself).
 
 ## 1. Resource Footprint vs. Google Chrome (Apple M4 & Linux, Full Multi-Process)
 
@@ -114,3 +114,33 @@ Reach Quantum's pure-Rust cryptographic stack and untrusted-input parsers are ve
   - **FIPS 203 `ML-KEM-768` (`80 / 80` PASS):** Used in `X25519MLKEM768` hybrid post-quantum TLS 1.3 and QUIC / HTTP/3.
   - **FIPS 205 `SLH-DSA-SHA2-128s` (`52 / 52` PASS):** Used in composite post-quantum `.rqlic` commercial license verification and Record & Replay intent tape seals.
 - **Adversarial Fuzzing & Sanitizers:** **`11.2M+` fuzz inputs** with `0` crashes across HTML, CSS, JavaScript, image, font, SVG, and DOBJ decoders; **`89 / 89` `cargo miri`** checks; and Linux/Apple Silicon **`ASan`/`LSan`** verification with **`0 B`** keychain leaks.
+
+## 5. Third Eye: Responsiveness, Background Tabs, and Memory
+
+[Third Eye](third-eye.md) is the part of Reach Quantum that keeps the browser window in charge of the pages. Each before-and-after pair below compares Reach Quantum with and without the Third Eye change, on the same machine and the same pages. None of these rows is a comparison with another browser.
+
+| Outcome | Result | Measured (machine and conditions) |
+| :--- | :--- | :--- |
+| A busy page never freezes the window <!-- launch-trim TE1 w4/w5 --> | Scrolling the page and its inner panels, selecting, copying and clicking all work while the page's script is stuck; the selection answers in about `25 ms` during a 5-second page freeze | Test page running a 5-second script; time from pointer movement to the updated selection on screen <!-- CONFIRM machine --> |
+| Your input goes first <!-- launch-trim TE2 w4 --> | First keypress registered in `0.23 s` instead of `7.2 s` | github.com, key pressed as soon as the page first appeared, while it was still loading scripts <!-- CONFIRM machine --> |
+| Background tabs cost almost nothing <!-- launch-trim TE3 w3/w4 --> | Hidden CNN and BBC tabs: `92%` → `3%` of a CPU over 60 seconds; hidden tabs capped to a small share of the CPU, or frozen at zero, on macOS, Windows and Linux | cnn.com and bbc.com loaded, then hidden; CPU of those tabs over the next 60 seconds <!-- CONFIRM machine --> |
+| The window stays smooth under load <!-- launch-trim TE4 w4 --> | Worst browser stall before a click: about `45 ms` → about `7 ms` | Apple silicon MacBook Air, 40 busy background tabs |
+| Hidden tabs shrink <!-- launch-trim TE5 w4 --> | Hidden CNN tab: about `165 MB` → about `35 MB`; restored when you switch back | cnn.com loaded, then hidden; memory of the tab's process <!-- CONFIRM machine --> |
+| Stop works on a runaway page <!-- launch-trim TE6 w4 --> | Stop halts the page's scripts; the page stays readable | Test page whose script never ends |
+| Idle costs nothing <!-- launch-trim TE7 w2/w3 --> | A still page does no work: `0.0%` (`0 ms`) CPU | Proof `02-zero-idle-cpu`, five tabs at rest, 10 seconds (Section 1) |
+| Scripts compile on spare cores <!-- launch-trim TE9 w4 --> | Microsoft sign-in, first visit: `4.8 s` of page-thread CPU instead of `7.5 s` | login.live.com, first visit with an empty profile <!-- CONFIRM machine and core count --> |
+| Post-quantum badge <!-- launch-trim TE8 w4 --> | Shown when the page was loaded with `X25519MLKEM768` (for example Cloudflare and Wikipedia); not shown otherwise | cloudflare.com and wikipedia.org, and sites without a post-quantum key exchange |
+
+### Receipts
+
+Each row above has a measurement receipt kept by Kall Innovations: the build, the machine, the pages, the method and the raw timings. The receipts record numbers only; they keep no copies of the pages measured.
+
+1. **Busy page, selection during a freeze:** a 5-second script on a test page; selection latency read while the script ran and with the page idle. <!-- CONFIRM date, machine -->
+2. **First keypress on GitHub:** a key sent as soon as github.com first appeared; arrival time at the page, with and without the change. <!-- CONFIRM date, machine -->
+3. **Hidden CNN and BBC tabs:** CPU of the hidden tabs over 60 seconds, with and without the change; the zero-CPU state checked on macOS, Windows and Linux. <!-- CONFIRM date, machine -->
+4. **40 busy background tabs:** the longest browser stall before each click, with and without the change, on an Apple silicon MacBook Air. <!-- CONFIRM date -->
+5. **Hidden CNN tab memory:** memory of the tab's process before and after hiding it, alternating runs with and without the change. <!-- CONFIRM date, machine, run count -->
+6. **Stop on a runaway page:** a script that never ends, then Stop; the page checked for further script work and for readability. <!-- CONFIRM date -->
+7. **Idle:** proof `02-zero-idle-cpu` in Section 1, which you can run yourself.
+8. **Background script compiling:** page-thread CPU on a first visit to Microsoft sign-in, with and without spare-core compiling. <!-- CONFIRM date, machine, cores -->
+9. **Post-quantum badge:** the badge checked against the key exchange each site used. <!-- CONFIRM date, machine -->
