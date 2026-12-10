@@ -20,8 +20,8 @@ Origin: https://fonts.google.com/specimen/Arimo
 (licence text [L3], printed once under LICENCE TEXTS)
 
 ==============================================================================
-BASIC-compatible arithmetic, transcribing Microsoft BASIC for 6502's RND sequence and binary floating point
-Part: Microsoft BASIC for 6502 (revision 7460af2c): RND sequence and binary floating point
+Binary floating-point format and pseudo-random number sequence
+Part: Microsoft floating-point format and random number sequence (revision 7460af2c)
 Licence: MIT
 Origin: https://github.com/microsoft/BASIC-M6502
 

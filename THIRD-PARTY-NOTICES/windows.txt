@@ -20,8 +20,8 @@ Origin: https://fonts.google.com/specimen/Arimo
 (licence text [L3], printed once under LICENCE TEXTS)
 
 ==============================================================================
-BASIC-compatible arithmetic, transcribing Microsoft BASIC for 6502's RND sequence and binary floating point
-Part: Microsoft BASIC for 6502 (revision 7460af2c): RND sequence and binary floating point
+Binary floating-point format and pseudo-random number sequence
+Part: Microsoft floating-point format and random number sequence (revision 7460af2c)
 Licence: MIT
 Origin: https://github.com/microsoft/BASIC-M6502
 
@@ -6435,7 +6435,7 @@ Each text below is printed once; the components it covers are listed above it.
    limitations under the License.
 
 ==============================================================================
-[L4] covers: BASIC-compatible arithmetic, transcribing Microsoft BASIC for 6502's RND sequence and binary floating point (LICENSE); windows 0.62.2 (license-mit); windows-collections 0.3.2 (license-mit); windows-core 0.62.2 (license-mit); windows-future 0.3.2 (license-mit); windows-implement 0.60.2 (license-mit); windows-interface 0.59.3 (license-mit); windows-link 0.2.1 (license-mit); windows-numerics 0.3.1 (license-mit); windows-result 0.4.1 (license-mit); windows-strings 0.5.1 (license-mit); windows-sys 0.52.0 (license-mit); windows-targets 0.52.6 (license-mit); windows-threading 0.2.1 (license-mit); windows_x86_64_msvc 0.52.6 (license-mit)
+[L4] covers: Binary floating-point format and pseudo-random number sequence (LICENSE); windows 0.62.2 (license-mit); windows-collections 0.3.2 (license-mit); windows-core 0.62.2 (license-mit); windows-future 0.3.2 (license-mit); windows-implement 0.60.2 (license-mit); windows-interface 0.59.3 (license-mit); windows-link 0.2.1 (license-mit); windows-numerics 0.3.1 (license-mit); windows-result 0.4.1 (license-mit); windows-strings 0.5.1 (license-mit); windows-sys 0.52.0 (license-mit); windows-targets 0.52.6 (license-mit); windows-threading 0.2.1 (license-mit); windows_x86_64_msvc 0.52.6 (license-mit)
     Permission is hereby granted, free of charge, to any person obtaining a copy
     of this software and associated documentation files (the "Software"), to deal
     in the Software without restriction, including without limitation the rights
