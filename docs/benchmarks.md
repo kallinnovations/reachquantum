@@ -138,7 +138,7 @@ These describe the code, not a measurement of speed. Each was counted on 2026-12
 | Fact | Count |
 | :--- | :--- |
 | Crates of our own in the browser, all platforms together | `108` |
-| Our crates built `#![no_std]` (no operating-system library) | `95` of `108`; `5` more are `no_std` in some builds; the rest are the desktop shell and platform glue |
+| Our crates built `#![no_std]` (without Rust's standard library, the layer that talks to the operating system) | `95` of `108`; `5` more are `no_std` in some builds; the rest are the desktop shell and platform glue |
 | Our crates compiled with `#![forbid(unsafe_code)]` | `75` of `108`, including every page-engine crate we wrote, the JavaScript and WebAssembly engines, the QUIC/HTTP/3 stack, the image decoders and the font rasteriser |
 | Carried and third-party engine parts that contain unsafe code | `html5ever` (HTML tokenizing), `taffy` (layout) and `rustybuzz` (text shaping), carried in our tree with our changes, and the third-party `tiny-skia` rasteriser; all are `no_std` |
 | `unsafe` in our own crates | about `2,600` uses, in `29` crates: memory management, SIMD, threads, and the operating-system, window and GPU glue |
