@@ -12,7 +12,8 @@ Here is what it does for you. A page can be slow. It should not take the window,
 Other browsers also slow down background tabs and give your input priority. What we add is this:
 
 - the window keeps working (you can scroll, select, copy and click) while the page itself is stuck;
-- background tabs go to zero CPU, not just slower, on macOS, Windows and Linux.
+- background tabs go to zero CPU, not just slower, on macOS, Windows and Linux;
+- a tab whose page crashed, or was closed for not answering, stays readable instead of turning into an error page.
 
 Every before-and-after number on this page compares Reach Quantum with and without the Third Eye change, on the same
 machine and the same pages. None of them is a comparison with another browser.
@@ -70,6 +71,23 @@ tab**. Stop script halts the page's scripts and leaves the page readable: you ca
 it shows, and its links still work.
 
 *Tested 2026-12-09* with the busy page's **Freeze until stopped** button.
+
+### Tabs are always there
+
+When a tab's page crashes, is ended by the system for want of memory, or is closed with **Close tab**, the tab keeps
+the last picture of the page instead of showing an error. You can still scroll it, find text in it, select and copy,
+and see where its links go. The tab is marked **Not live**, with the time of the picture, so you always know it is
+not the running page. Click a plain link and it opens; click a button, a menu or a form, or start typing, and the
+page starts again behind the picture.
+
+The same pictures make a restart instant: when you reopen Reach Quantum, every restored tab shows its last picture
+straight away, marked not live, while the live page loads behind it. The pictures are encrypted on disk with your
+profile's key, a picture that has been tampered with is never shown, private windows keep nothing, a page that asks
+not to be stored is kept in memory only, and clearing your browsing history clears them all.
+
+*Tested 2026-12-09 and 2026-12-10* by ending a tab's page from outside the browser, and by quitting and killing the
+browser with tabs open. Restoring a large (4 MB) picture took at most 82 ms on a Linux server and 40 ms on a MacBook
+Air.
 
 ### Idle costs nothing
 
@@ -137,6 +155,31 @@ Visit a few large sites and look for the post-quantum badge in the address bar: 
 a post-quantum key exchange, as many sites behind large content-delivery networks now do, and not shown where it
 does not. To check the key exchange from the command line, run `./verify.sh --online`
 (proof `04-post-quantum`).
+
+## Coming next
+
+This alpha has the first part of Third Eye. These are the goals for the rest of it: what we are building next, not
+promises with dates. Each ships when it passes its own measured test.
+
+- **A graphics crash never costs you your tabs.** Drawing moves into a process of its own, apart from the part of the
+  browser that holds your windows, tabs, focus and what you are typing. If a graphics driver fails, drawing restarts
+  and the window comes back within a few frames, with every tab, the focused field and your half-typed text as they
+  were, and no page has to load again. Desktop first; on iOS we will confirm that Apple's separate drawing process
+  gives the same result; Android gets it from its first build.
+- **Your typing never waits on drawing.** Your keys and clicks are handled before any frame is drawn, so a slow frame
+  can never delay them, and the added step costs at most one frame.
+- **The busy-page promise on every machine.** On a computer with a single core, and in a few special modes, a page's
+  script can still share time with the window today. Next, a page's script never runs on the window's own thread, so a
+  busy page cannot slow your scrolling or typing on any machine.
+- **The same kernel, all the way down.** The full priority core of the kernel Third Eye comes from takes over the
+  browser's own work: work done for the tab you are looking at runs at that tab's priority, wherever in the browser it
+  happens, and lower-priority work keeps moving slowly rather than waiting forever behind it. The browser's record of
+  windows, tabs, focus and input will be generated from the same contract as the kernel's own, rather than written by
+  hand.
+- **Idle means idle in automation too.** A headless or automated session with busy pages open in the background will
+  cost no more than the pages themselves, as the desktop window already does.
+- **Back and forward from the picture.** Going back or forward shows the page's last picture at once, marked not live,
+  while it loads behind it.
 
 ## Limits
 
