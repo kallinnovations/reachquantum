@@ -164,8 +164,7 @@ promises with dates. Each ships when it passes its own measured test.
 - **A graphics crash never costs you your tabs.** Drawing moves into a process of its own, apart from the part of the
   browser that holds your windows, tabs, focus and what you are typing. If a graphics driver fails, drawing restarts
   and the window comes back within a few frames, with every tab, the focused field and your half-typed text as they
-  were, and no page has to load again. Desktop first; on iOS we will confirm that Apple's separate drawing process
-  gives the same result; Android gets it from its first build.
+  were, and no page has to load again.
 - **Your typing never waits on drawing.** Your keys and clicks are handled before any frame is drawn, so a slow frame
   can never delay them, and the added step costs at most one frame.
 - **The busy-page promise on every machine.** On a computer with a single core, and in a few special modes, a page's
