@@ -6,7 +6,7 @@ Reach Quantum provides a built-in headless browser daemon (`serve --headless`) a
 
 When you run a CLI command such as `reach-quantum --profile work open https://example.com`, the CLI connects to the named profile's background daemon (spawning it automatically if not yet running) over a local IPC endpoint:
 
-- **Owner-only IPC and bearer authentication:** On macOS and Linux, the daemon binds a `0600` (owner-only) Unix domain socket inside the profile directory along with a `0600` 256-bit random bearer token file. Unauthenticated local processes cannot issue commands to your session.
+- **Owner-only IPC and bearer authentication:** On macOS and Linux, the daemon binds a `0600` (owner-only) Unix domain socket inside the profile directory along with a `0600` 256-bit random bearer token file. On Windows, it listens on a random `127.0.0.1` port (written to `daemon.addr` in the profile) and requires the same 256-bit bearer token; those files are protected by your user profile's permissions. Unauthenticated local processes cannot issue commands to your session, and the daemon never listens beyond your own machine.
 - **Zero-polling idle parking:** Between commands, when open tabs have finished loading and no JavaScript timer or animation frame is due, the daemon blocks on an OS condition variable with zero background polling ticks (`0.0%` / `0 ms` idle CPU). Asynchronous socket readiness wakes the loop immediately when network bytes or new CLI requests arrive.
 - **Encrypted profile state at rest (`DVE1`):** Session tabs (`session.v2`), RFC 6265bis cookies (`cookies.v2`), `localStorage` (`web_storage.v2`), and history (`history.v2`) are encrypted at rest with `XChaCha20-Poly1305` authenticated encryption (`DVE1` envelope format). Plaintext cookies and storage values are zeroized in memory after sealing and never touch disk unencrypted.
 
@@ -72,9 +72,11 @@ Supported `--grant` comma-separated capability groups on `serve --headless`:
 reach-quantum profile list
 reach-quantum profile create <name>
 reach-quantum profile delete <name>
-reach-quantum profile export <name> <out.json>
-reach-quantum profile import <name> <bundle.json>
+reach-quantum profile export <name> <out-file>
+reach-quantum profile import <name> <bundle-file>
 ```
+
+`profile export` refuses to run unless the environment variable `DOS_PAGES_EXPORT_PASSPHRASE` holds a passphrase. It writes a bundle sealed with that passphrase (Argon2id and `XChaCha20-Poly1305`), not plain JSON; keep the passphrase to import it.
 
 ### Tabs and Navigation
 

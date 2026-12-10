@@ -13,6 +13,11 @@ Traditional browsers save offline pages either as a sprawling `Page_files/` dire
 3. **Cryptographic integrity check (`SHA-256`):** Every `.rqsp` file carries a 42-byte header (`4`-byte `RQSP` magic, `1`-byte schema version, `1`-byte compression flags, `4`-byte canonical uncompressed byte length, and a `32`-byte SHA-256 digest of the canonical uncompressed payload). Reach Quantum verifies header bounds, exact decompressed byte length, and the SHA-256 digest before admitting the page into the renderer. Flipping a single bit in the file causes deterministic rejection (`SNAPSHOT_SHA256_MISMATCH` or `SNAPSHOT_DECOMPRESS_FAILED`).
 4. **Source-level password stripping and pre-allocation bounds:** Any `<input type="password">` value present on the live page is cleared to an empty string before serialization so credentials never enter a `.rqsp` file. Decoders enforce strict pre-allocation caps (`16 MiB` maximum uncompressed payload, bounded box/text/layer/heading counts, `64 KiB` maximum inline asset budget, and zero trailing bytes) so malformed files cannot trigger large allocations.
 
+### Limits
+
+- **Large images are left out.** A snapshot keeps images up to 32 KiB each and 64 KiB in total. Larger images are left out of the file, and their space on the page stays blank.
+- **Snapshots are checked, not encrypted.** A `.rqsp` file is protected against tampering by its SHA-256 digest, but it is not encrypted: anyone who can read the file can read the page it holds, including snapshots saved into your profile.
+
 ## Desktop Keyboard Shortcut
 
 In the interactive Reach Quantum desktop app, press **`Cmd+Shift+S`** on macOS (or **`Ctrl+Shift+S`** on Linux and Windows) to save the active tab into `<profile>/Snapshots/<slug>-<timestamp>.rqsp`. A Midnight Glass status toast confirms the file size and SHA-256 verification status.

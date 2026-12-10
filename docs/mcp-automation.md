@@ -19,7 +19,7 @@ Reach Quantum includes a built-in **MCP** (Model Context Protocol, the open JSON
 
 ### Claude Desktop / Cursor (`mcpServers` JSON)
 
-For research, summarization, and browsing tasks where the AI agent should never click buttons, submit forms, run scripts, or modify cookies, pass `--read-only`:
+For research and summarization tasks where the AI agent should only read, pass `--read-only`. A read-only connection inspects the pages already open in its profile: it refuses `start`, `navigate` and `end`, as well as clicks, form input, scripts and cookie or storage writes. Open the pages first with an ordinary command, for example `reach-quantum --profile agent-research open https://example.com`, then connect the agent:
 
 ```json
 {
@@ -72,9 +72,9 @@ reach-quantum --mcp [--profile <name>] [--socket <path>] [--license <path.rqlic>
 | `--mcp` | Run the JSON-RPC 2.0 MCP server over `stdin` / `stdout`. |
 | `--profile <name>` | Attach to (or automatically start) the persistent headless session for `<name>` (default: `default`). |
 | `--socket <path>` | Override the local owner-only (`0600`) daemon IPC socket path. |
-| `--mcp-profile default` | Expose the compact 6-tool profile (`start`, `end`, `navigate`, `act`, `observe`, `extract`). Recommended when minimizing LLM tool-schema token usage. |
+| `--mcp-profile default` | Expose the compact 6-tool profile (despite its name, not used unless you pass it) (`start`, `end`, `navigate`, `act`, `observe`, `extract`). Recommended when minimizing LLM tool-schema token usage. |
 | `--mcp-profile extended` | Expose the full 24-tool profile covering multi-tab management, granular actions, waits, script evaluation, screenshots, console/network logs, cookies, storage, and intent recording (default when `--mcp-profile` is omitted). |
-| `--read-only` | Enforce strict read-only admission on this MCP connection. Admits observation and capture calls while refusing all mutating actions (`act`, `navigate`, `evaluate`, cookie/storage writes, and tab mutations) with JSON-RPC error `-32001` (`DENIED`). |
+| `--read-only` | Enforce strict read-only admission on this MCP connection. Admits observation and capture calls on pages already open in the profile while refusing everything else (`start`, `end`, `navigate`, `act`, `evaluate`, cookie/storage writes, and tab mutations) with JSON-RPC error `-32001` (`DENIED`). |
 | `--empty-grants` | Start with an empty capability grant set where every `tools/call` fails closed with `-32001` (`DENIED`). Useful for testing client error handling and verifying zero ambient authority in the MCP bridge. |
 | `--license <path.rqlic>` | Path to a signed commercial `.rqlic` license file lifting Public Alpha session caps. |
 
