@@ -12,8 +12,8 @@ Kall Innovations needed a browser engine that met strict security, memory and ar
   deserved a real kernel. As it happens, we had one lying around in the basement: a modern, priority-based,
   preemptive multitasking kernel, written in Rust. So we adapted it to our browser and called it Third Eye. What that
   gives you: a busy page never takes the window down with it, so you can still scroll, select, copy and click, and
-  tabs you are not looking at cost next to nothing. What you notice is [below](#third-eye-what-you-notice); the
-  measured outcomes, and how to see them yourself, are in [`docs/third-eye.md`](./docs/third-eye.md).
+  tabs you are not looking at cost next to nothing. What you notice, the
+  measured outcomes, how to see them yourself and what comes next are in [`docs/third-eye.md`](./docs/third-eye.md).
 - **Isolation by component.** Page content, networking and the browser window each run in their own process, with a separate content process for each tab and each cross-origin frame. On macOS, Windows and Linux, every page-content and network process runs inside the operating system's own sandbox: Seatbelt on macOS, an AppContainer with no capabilities on Windows (networking runs at low integrity), and seccomp on Linux, with Landlock where the kernel has it. The browser window's own process is not sandboxed. Measured on release builds, 2026-12-10.
 - **An engine that doesn't depend on the operating system.** 95 of our 108 crates are `#![no_std]`: they are built without Rust's standard library, which is the layer that talks to the operating system. Only the thin platform shell that opens the window and talks to the operating system uses it. Together with `#![forbid(unsafe_code)]`, this means the page engine cannot open a file, a socket or a clock by itself; every one of those goes through the shell. It also means the same engine code runs on every platform, and a new platform needs a new shell, not a new engine. Measured 2026-12-10.
 - **We own the stack.** We wrote, or own and maintain in our tree, the engine end to end: DOM, CSS, style, inline layout, painting, the JavaScript and WebAssembly engines, TLS, QUIC and HTTP/3, image and video decoding, and font rasterising. Some of it began as open-source projects that we now carry in our tree with our changes, under their licences; [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt) lists each one. Third-party code provides the window-system and GPU API layers, cryptographic primitives and certificate checks. Counting only the crates that ship in the browser: on macOS, 104 of our own, 44 carried in our tree with our changes, and 152 third-party packages; on Windows, 103, 44 and 154; on Linux, 102, 45 and 172 (counted 2026-12-10).
@@ -24,22 +24,6 @@ Kall Innovations needed a browser engine that met strict security, memory and ar
 - **Built for iOS, coming soon to Japan and the EU.** Every browser on iPhone today runs on Apple's WebKit. Reach Quantum brings its own engine: our iOS build runs on Apple's BrowserEngineKit, with page content, networking and drawing in separate sandboxed processes, as Apple requires. It is coming soon to Japan, under the Mobile Software Competition Act, and to the European Union, under the Digital Markets Act, once Apple approves the BrowserEngineKit entitlement. See [iOS and BrowserEngineKit](#ios-and-browserenginekit).
 
 These come from how the engine was built, not from features added on top of an existing one.
-
-### Third Eye: What You Notice
-
-A page can be slow. It should not take the window, or your other tabs, down with it. What you get:
-
-- **A busy page never freezes the window.** While a page's own script is stuck, you can still scroll the page and the panels inside it, select and copy text, and click. The selection answers in about `25 ms`, even during a 5-second page freeze.
-- **Your input goes first.** On a large, script-heavy sample page, the first keypress registered in `0.23 s` instead of `7.2 s` while the page was still loading scripts.
-- **Background tabs cost almost nothing.** Two hidden tabs of busy sample news pages went from `92%` to `3%` of a CPU core over 60 seconds. Hidden tabs are capped to a small share of the CPU, and after 5 minutes frozen at zero, on macOS, Windows and Linux.
-- **The window stays smooth under load.** With 40 busy background tabs, the browser's worst stall before a click fell from about `45 ms` to about `7 ms` (Apple silicon MacBook Air).
-- **Hidden tabs shrink.** After five minutes hidden, a heavy sample news page drops from about `165 MB` to about `35 MB`, and comes back when you switch to it.
-- **Stop works on a runaway page.** When a page stops answering for 10 seconds, a notice offers **Stop script**, then **Close tab**. Stop script halts the page's scripts and leaves the page readable.
-- **Idle costs nothing.** A still page does no work.
-- **Scripts compile in the background on spare cores.** A script-heavy sample sign-in page spent `4.8 s` of page-thread CPU on its first visit instead of `7.5 s`.
-- **A post-quantum badge.** The address bar shows when the page you are looking at was loaded over a post-quantum key exchange (`X25519MLKEM768`), and not when it was not.
-
-Each before-and-after pair compares Reach Quantum with and without that Third Eye change, on the same machine and pages; none is a comparison with another browser. Other browsers also slow down background tabs and give your input priority. Our difference is that the window keeps working (scroll, select, copy, click) while the page itself is stuck, and that background tabs go to zero, not just slower, on every desktop OS. How each number was measured, how to try it yourself on public sites, and the limits are in [`docs/third-eye.md`](./docs/third-eye.md).
 
 ### Why an Independent Rust Browser Matters
 
