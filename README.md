@@ -243,26 +243,6 @@ Reach Quantum's **Midnight Glass** interface (paired with an automatic **Dayligh
 - **Instant Fork Tabs (`Cmd/Ctrl+Shift+F`):** Forks any tab into an isolated sibling branch (`Fork #1`, `Fork #2`) with a deep-cloned in-memory cookie jar and private cache. Closing the forked tab drops its state in `O(1)` without touching the parent session.
 - **Semantic Scroll Fader:** The viewport scroll fader straddles the window edge with zero opaque scrollbar gutter and places subtle tick marks at document headings for fast long-article navigation.
 
-#### Desktop: Arc View (The Fan) and Card Cascades (The Deck)
-
-![Reach Quantum desktop Arc view (the Fan): five tabs as pills on the arc, beside a preview of the selected tab with its CPU and memory badge](./docs/assets/arc-fan-desktop.png)
-
-![Reach Quantum desktop Card view (the Deck): tabs in three groups as card cascades, each with its CPU and memory badge, under a header counting the tabs sleeping at 0.0% CPU](./docs/assets/card-deck-desktop.png)
-
-#### Mobile: Thumb-Side Arc and Card Cascades
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="./docs/assets/arc-fan-mobile.png" width="280" alt="Reach Quantum Mobile Arc View (The Fan)" /><br />
-      <sub>Mobile Arc View (The Fan)</sub>
-    </td>
-    <td align="center">
-      <img src="./docs/assets/card-deck-mobile.png" width="280" alt="Reach Quantum Mobile Card Cascades (The Deck)" /><br />
-      <sub>Mobile Card Cascades (The Deck)</sub>
-    </td>
-  </tr>
-</table>
 
 ## Supported Platforms
 
