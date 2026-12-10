@@ -31,15 +31,15 @@ These come from how the engine was built, not from features added on top of an e
 
 A page can be slow. It should not take the window, or your other tabs, down with it. What you get:
 
-- **A busy page never freezes the window.** While a page's own script is stuck, you can still scroll the page and the panels inside it, select and copy text, and click. The selection answers in about `25 ms`, even during a 5-second page freeze. <!-- launch-trim TE1 w4/w5 -->
-- **Your input goes first.** On GitHub, the first keypress registered in `0.23 s` instead of `7.2 s` while the page was still loading scripts. <!-- launch-trim TE2 w4 -->
-- **Background tabs cost almost nothing.** Hidden CNN and BBC tabs went from `92%` to `3%` of a CPU core over 60 seconds. Hidden tabs are capped to a small share of the CPU, and after 5 minutes frozen at zero, on macOS, Windows and Linux. <!-- launch-trim TE3 w3/w4 -->
-- **The window stays smooth under load.** With 40 busy background tabs, the browser's worst stall before a click fell from about `45 ms` to about `7 ms` (Apple silicon MacBook Air). <!-- launch-trim TE4 w4 -->
-- **Hidden tabs shrink.** After five minutes hidden, a CNN tab drops from about `165 MB` to about `35 MB`, and comes back when you switch to it. <!-- launch-trim TE5 w4 -->
-- **Stop works on a runaway page.** When a page stops answering for 10 seconds, a notice offers **Stop script**, then **Close tab**. Stop script halts the page's scripts and leaves the page readable. <!-- launch-trim TE6 w4 -->
-- **Idle costs nothing.** A still page does no work. <!-- launch-trim TE7 w2/w3 -->
-- **Scripts compile in the background on spare cores.** Microsoft sign-in's first visit spent `4.8 s` of page-thread CPU instead of `7.5 s`. <!-- launch-trim TE9 w4 -->
-- **A post-quantum badge.** The address bar shows when the page you are looking at was loaded over a post-quantum key exchange (`X25519MLKEM768`), for example on Cloudflare and Wikipedia, and not when it was not. <!-- launch-trim TE8 w4 -->
+- **A busy page never freezes the window.** While a page's own script is stuck, you can still scroll the page and the panels inside it, select and copy text, and click. The selection answers in about `25 ms`, even during a 5-second page freeze.
+- **Your input goes first.** On GitHub, the first keypress registered in `0.23 s` instead of `7.2 s` while the page was still loading scripts.
+- **Background tabs cost almost nothing.** Hidden CNN and BBC tabs went from `92%` to `3%` of a CPU core over 60 seconds. Hidden tabs are capped to a small share of the CPU, and after 5 minutes frozen at zero, on macOS, Windows and Linux.
+- **The window stays smooth under load.** With 40 busy background tabs, the browser's worst stall before a click fell from about `45 ms` to about `7 ms` (Apple silicon MacBook Air).
+- **Hidden tabs shrink.** After five minutes hidden, a CNN tab drops from about `165 MB` to about `35 MB`, and comes back when you switch to it.
+- **Stop works on a runaway page.** When a page stops answering for 10 seconds, a notice offers **Stop script**, then **Close tab**. Stop script halts the page's scripts and leaves the page readable.
+- **Idle costs nothing.** A still page does no work.
+- **Scripts compile in the background on spare cores.** Microsoft sign-in's first visit spent `4.8 s` of page-thread CPU instead of `7.5 s`.
+- **A post-quantum badge.** The address bar shows when the page you are looking at was loaded over a post-quantum key exchange (`X25519MLKEM768`), for example on Cloudflare and Wikipedia, and not when it was not.
 
 Each before-and-after pair compares Reach Quantum with and without that Third Eye change, on the same machine and pages; none is a comparison with another browser. Other browsers also slow down background tabs and give your input priority. Our difference is that the window keeps working (scroll, select, copy, click) while the page itself is stuck, and that background tabs go to zero, not just slower, on every desktop OS. How each number was measured, how to try it yourself on public sites, and the limits are in [`docs/third-eye.md`](./docs/third-eye.md).
 

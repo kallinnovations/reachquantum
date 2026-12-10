@@ -107,15 +107,15 @@ Reach Quantum's pure-Rust cryptographic stack and untrusted-input parsers are ve
 
 | Outcome | Result | Measured on |
 | :--- | :--- | :--- |
-| A busy page never freezes the window <!-- launch-trim TE1 w4/w5 --> | Scrolling the page and its inner panels, selecting, copying and clicking all work while the page's script is stuck; the selection answers in about `25 ms` during a 5-second page freeze | A Linux server, 2026-12-10 |
-| Your input goes first <!-- launch-trim TE2 w4 --> | First keypress on GitHub registered in `0.23 s` instead of `7.2 s` | A Linux server under load, 2026-12-10 |
-| Background tabs cost almost nothing <!-- launch-trim TE3 w3/w4 --> | Hidden CNN and BBC tabs together: `92%` → `3%` of a CPU core over 60 seconds; a frozen tab uses no CPU on macOS, Windows and Linux | A Linux server under load, 2026-12-09; the frozen state on a MacBook Air, a Windows 11 laptop and a Linux server, 2026-12-09 and 2026-12-10 |
-| The window stays smooth under load <!-- launch-trim TE4 w4 --> | Worst browser stall before a click with 40 busy background tabs: about `45 ms` → about `7 ms` | An Apple silicon MacBook Air, 2026-12-10 |
-| Hidden tabs shrink <!-- launch-trim TE5 w4 --> | A CNN tab hidden for 5 minutes: about `165 MB` → about `35 MB`; restored when you switch back | A Linux server, 2026-12-09 |
-| Stop works on a runaway page <!-- launch-trim TE6 w4 --> | After 10 seconds without an answer, the notice offers Stop script, then Close tab; Stop script halts the page's scripts and the page stays readable | Tested 2026-12-09 |
-| Idle costs nothing <!-- launch-trim TE7 w2/w3 --> | A still page does no work: `0.0%` (`0 ms`) CPU | Windows 11 and Ubuntu 24.04, Intel Core i9-9900X, 2026-12-06 (Section 1) |
-| Scripts compile on spare cores <!-- launch-trim TE9 w4 --> | Microsoft sign-in, first visit: `4.8 s` of page-thread CPU instead of `7.5 s` | A Linux server under load, 2026-12-10 |
-| Post-quantum badge <!-- launch-trim TE8 w4 --> | Shown when the page was loaded with `X25519MLKEM768` (cloudflare.com, wikipedia.org, news.ycombinator.com); not shown otherwise (www.gnu.org) | A MacBook Air, 2026-12-10 |
+| A busy page never freezes the window | Scrolling the page and its inner panels, selecting, copying and clicking all work while the page's script is stuck; the selection answers in about `25 ms` during a 5-second page freeze | A Linux server, 2026-12-10 |
+| Your input goes first | First keypress on GitHub registered in `0.23 s` instead of `7.2 s` | A Linux server under load, 2026-12-10 |
+| Background tabs cost almost nothing | Hidden CNN and BBC tabs together: `92%` → `3%` of a CPU core over 60 seconds; a frozen tab uses no CPU on macOS, Windows and Linux | A Linux server under load, 2026-12-09; the frozen state on a MacBook Air, a Windows 11 laptop and a Linux server, 2026-12-09 and 2026-12-10 |
+| The window stays smooth under load | Worst browser stall before a click with 40 busy background tabs: about `45 ms` → about `7 ms` | An Apple silicon MacBook Air, 2026-12-10 |
+| Hidden tabs shrink | A CNN tab hidden for 5 minutes: about `165 MB` → about `35 MB`; restored when you switch back | A Linux server, 2026-12-09 |
+| Stop works on a runaway page | After 10 seconds without an answer, the notice offers Stop script, then Close tab; Stop script halts the page's scripts and the page stays readable | Tested 2026-12-09 |
+| Idle costs nothing | A still page does no work: `0.0%` (`0 ms`) CPU | Windows 11 and Ubuntu 24.04, Intel Core i9-9900X, 2026-12-06 (Section 1) |
+| Scripts compile on spare cores | Microsoft sign-in, first visit: `4.8 s` of page-thread CPU instead of `7.5 s` | A Linux server under load, 2026-12-10 |
+| Post-quantum badge | Shown when the page was loaded with `X25519MLKEM768` (cloudflare.com, wikipedia.org, news.ycombinator.com); not shown otherwise (www.gnu.org) | A MacBook Air, 2026-12-10 |
 
 ### Receipts
 

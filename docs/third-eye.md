@@ -20,7 +20,6 @@ machine and the same pages. None of them is a comparison with another browser.
 ## What you notice
 
 ### A busy page never freezes the window
-<!-- launch-trim TE1 wave w4 (scroll, panels, click) / w4-or-w5 (selection, copy) -->
 
 While a page's own script is stuck, you can still scroll the page and the panels inside it, select text, copy it, and
 click. The selection follows your pointer in about 25 ms, even during a 5-second page freeze.
@@ -31,7 +30,6 @@ Clicks you make during a freeze are delivered to the page, in order, as soon as 
 from pointer movement to the updated selection on screen while the script ran, best of three runs.
 
 ### Your input goes first
-<!-- launch-trim TE2 wave w4 -->
 
 When you type into a page that is still loading, your keys do not wait for the page to finish loading. On GitHub, the
 first keypress registered in 0.23 s instead of 7.2 s while the page was still loading scripts.
@@ -40,7 +38,6 @@ first keypress registered in 0.23 s instead of 7.2 s while the page was still lo
 page first appeared; time until the page received the key, two runs each way.
 
 ### Background tabs cost almost nothing
-<!-- launch-trim TE3 wave w3/w4 -->
 
 Tabs you are not looking at are capped to a small share of the CPU, or frozen at zero. This works on macOS, Windows
 and Linux. Hidden CNN and BBC tabs went from 92% to 3% of a CPU core over 60 seconds.
@@ -50,7 +47,6 @@ behind another tab; CPU used by the two hidden tabs together over the next 60 se
 tab used no CPU at all, measured on a MacBook Air, a Windows 11 laptop and a Linux server, 2026-12-09 and 2026-12-10.
 
 ### The window stays smooth under load
-<!-- launch-trim TE4 wave w4 -->
 
 With 40 busy background tabs, the browser's worst stall before a click fell from about 45 ms to about 7 ms.
 
@@ -58,7 +54,6 @@ With 40 busy background tabs, the browser's worst stall before a click fell from
 the longest time the browser window was unable to respond before each click, five runs each way.
 
 ### Hidden tabs shrink
-<!-- launch-trim TE5 wave w4 -->
 
 A tab you have not looked at for 5 minutes is frozen and gives most of its memory back. After five minutes hidden, a CNN
 tab drops from about 165 MB to about 35 MB. When you switch back to it, it comes back as you left it.
@@ -68,7 +63,6 @@ hidden and after it was frozen, five runs. For the measurement the 5-minute wait
 default setting the same drop comes 5 minutes after you hide the tab.
 
 ### Stop works on a runaway page
-<!-- launch-trim TE6 wave w4 -->
 
 If a page stops answering your input for more than 10 seconds, a notice offers **Stop script**, and then **Close
 tab**. Stop script halts the page's scripts and leaves the page readable: you can still scroll, select and copy what
@@ -77,7 +71,6 @@ it shows, and its links still work.
 *Tested 2026-12-09* with the busy page's **Freeze until stopped** button.
 
 ### Idle costs nothing
-<!-- launch-trim TE7 wave w2/w3 -->
 
 A still page does no work. When nothing on screen changes and no network data, timer or animation is due, Reach
 Quantum uses no CPU. That matters for battery life.
@@ -87,7 +80,6 @@ every Reach Quantum process over 10 seconds: `0.0%` (`0 ms`). This is proof `02-
 [`verify.sh`](../verify.sh) and [`verify.ps1`](../verify.ps1), so you can run it yourself; see [Benchmarks](benchmarks.md).
 
 ### Scripts compile in the background on spare cores
-<!-- launch-trim TE9 wave w4 -->
 
 On a first visit, the work of preparing a page's scripts is spread over spare processor cores instead of the page's
 own thread. On Microsoft sign-in, the first visit spent 4.8 s of page-thread CPU instead of 7.5 s.
@@ -96,7 +88,6 @@ own thread. On Microsoft sign-in, the first visit spent 4.8 s of page-thread CPU
 the page's own thread until the page was first idle, median of three runs each way.
 
 ### A post-quantum badge you can check
-<!-- launch-trim TE8 wave w4 -->
 
 The address bar shows a post-quantum badge when the page you are looking at was loaded over a post-quantum key
 exchange (`X25519MLKEM768`), and does not show it when it was not.
