@@ -31,19 +31,20 @@ from pointer movement to the updated selection on screen while the script ran, b
 
 ### Your input goes first
 
-When you type into a page that is still loading, your keys do not wait for the page to finish loading. On GitHub, the
-first keypress registered in 0.23 s instead of 7.2 s while the page was still loading scripts.
+When you type into a page that is still loading, your keys do not wait for the page to finish loading. On a large,
+script-heavy sample page, the first keypress registered in 0.23 s instead of 7.2 s while the page was still loading
+scripts.
 
-*Measured on a Linux server under load, 2026-12-10:* release builds, live github.com, a key pressed as soon as the
-page first appeared; time until the page received the key, two runs each way.
+*Measured on a Linux server under load, 2026-12-10:* release builds, a large live sample page, a key pressed as soon
+as the page first appeared; time until the page received the key, two runs each way.
 
 ### Background tabs cost almost nothing
 
 Tabs you are not looking at are capped to a small share of the CPU, or frozen at zero. This works on macOS, Windows
-and Linux. Hidden CNN and BBC tabs went from 92% to 3% of a CPU core over 60 seconds.
+and Linux. Two hidden tabs of busy sample news pages went from 92% to 3% of a CPU core over 60 seconds.
 
-*Measured on a Linux server under load, 2026-12-09:* release builds, live cnn.com and bbc.com loaded, then hidden
-behind another tab; CPU used by the two hidden tabs together over the next 60 seconds, three runs each way. A frozen
+*Measured on a Linux server under load, 2026-12-09:* release builds, two busy live sample news pages loaded, then
+hidden behind another tab; CPU used by the two hidden tabs together over the next 60 seconds, three runs each way. A frozen
 tab used no CPU at all, measured on a MacBook Air, a Windows 11 laptop and a Linux server, 2026-12-09 and 2026-12-10.
 
 ### The window stays smooth under load
@@ -55,10 +56,10 @@ the longest time the browser window was unable to respond before each click, fiv
 
 ### Hidden tabs shrink
 
-A tab you have not looked at for 5 minutes is frozen and gives most of its memory back. After five minutes hidden, a CNN
-tab drops from about 165 MB to about 35 MB. When you switch back to it, it comes back as you left it.
+A tab you have not looked at for 5 minutes is frozen and gives most of its memory back. After five minutes hidden, a heavy
+sample news page drops from about 165 MB to about 35 MB. When you switch back to it, it comes back as you left it.
 
-*Measured on a Linux server, 2026-12-09:* cnn.com loaded, then hidden; memory of that tab's process before it was
+*Measured on a Linux server, 2026-12-09:* a heavy live sample news page loaded, then hidden; memory of that tab's process before it was
 hidden and after it was frozen, five runs. For the measurement the 5-minute wait was shortened to 5 seconds; with the
 default setting the same drop comes 5 minutes after you hide the tab.
 
@@ -82,9 +83,10 @@ every Reach Quantum process over 10 seconds: `0.0%` (`0 ms`). This is proof `02-
 ### Scripts compile in the background on spare cores
 
 On a first visit, the work of preparing a page's scripts is spread over spare processor cores instead of the page's
-own thread. On Microsoft sign-in, the first visit spent 4.8 s of page-thread CPU instead of 7.5 s.
+own thread. On a script-heavy sample sign-in page, the first visit spent 4.8 s of page-thread CPU instead of 7.5 s.
 
-*Measured on a Linux server under load, 2026-12-10:* login.live.com, first visit with an empty profile; CPU time on
+*Measured on a Linux server under load, 2026-12-10:* a script-heavy live sample sign-in page, first visit with an
+empty profile; CPU time on
 the page's own thread until the page was first idle, median of three runs each way.
 
 ### A post-quantum badge you can check
@@ -92,9 +94,8 @@ the page's own thread until the page was first idle, median of three runs each w
 The address bar shows a post-quantum badge when the page you are looking at was loaded over a post-quantum key
 exchange (`X25519MLKEM768`), and does not show it when it was not.
 
-*Checked on a MacBook Air, 2026-12-10:* cloudflare.com, wikipedia.org and news.ycombinator.com show the badge;
-www.gnu.org, which does not offer a post-quantum key exchange, does not. An independent OpenSSL client agreed on
-all four.
+*Checked on a MacBook Air, 2026-12-10:* sample pages served with a post-quantum key exchange show the badge, and a
+sample page served without one does not. An independent OpenSSL client agreed on every page checked.
 
 ## See it yourself
 
@@ -114,17 +115,16 @@ You can open the same page in the browser you use now and compare.
 
 ### Background tabs and memory
 
-1. Open cnn.com and bbc.com in two tabs and let them finish loading.
+1. Open two busy pages of your choice, for example large news pages, in two tabs and let them finish loading.
 2. Switch to a third tab, so both are hidden.
 3. Watch the Reach Quantum processes in Activity Monitor (macOS), Task Manager (Windows) or `top` (Linux) for a
    minute. Each tab runs in its own process. The hidden tabs' CPU falls to near zero. After 5 minutes hidden, they
    are frozen and their memory drops.
-4. Switch back to cnn.com. It comes back as you left it.
+4. Switch back to one of them. It comes back as you left it.
 
 ### Your input first
 
-Open a large repository page on github.com and start typing into the page's search box as soon as the page
-appears, while it is still loading. Your keys arrive without waiting for the page to finish loading.
+Open a large, script-heavy page with a search box and start typing into it as soon as the page appears, while it is still loading. Your keys arrive without waiting for the page to finish loading.
 
 ### Idle
 
@@ -133,8 +133,9 @@ measured number, run proof `02-zero-idle-cpu`, as described in [Benchmarks](benc
 
 ### The post-quantum badge
 
-Visit cloudflare.com or wikipedia.org and look for the post-quantum badge in the address bar. Then visit
-www.gnu.org; the badge is not shown. To check the key exchange from the command line, run `./verify.sh --online`
+Visit a few large sites and look for the post-quantum badge in the address bar: it is shown where the site offers
+a post-quantum key exchange, as many sites behind large content-delivery networks now do, and not shown where it
+does not. To check the key exchange from the command line, run `./verify.sh --online`
 (proof `04-post-quantum`).
 
 ## Limits
