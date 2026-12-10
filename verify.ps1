@@ -507,7 +507,7 @@ try {
         $State.p3_lock = "PASS (refused)"
     } else {
         Stop-ProcessTree -RootPid $hijack.Id
-        $State.p3_lock = "not-enforced (pre-T117-5)"
+        $State.p3_lock = "not-enforced (older alpha binary)"
     }
     [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "vault03", "session", "close"))
     Stop-ProcessTree -RootPid $rq3.Id
@@ -544,11 +544,11 @@ try {
         $State.p3_status = if ($State.p3_magic -eq "DVE1" -and $State.p3_clean -eq "PASS (0 bytes)" -and $State.p3_tamper -eq "PASS (AuthenticationFailed)") { "PASS" } else { "FAIL" }
         $State.p3_detail = "DVE1 XChaCha20-Poly1305 verified on disk"
     } elseif (Test-Path $v1) {
-        $State.p3_magic = "cookies.v1 (pre-T117-5)"
-        $State.p3_clean = "NOTICE (pre-T117-5 binary)"
-        $State.p3_tamper = "SKIP (pre-T117-5)"
+        $State.p3_magic = "cookies.v1 (older alpha binary)"
+        $State.p3_clean = "NOTICE (older alpha binary)"
+        $State.p3_tamper = "SKIP (older alpha binary)"
         $State.p3_status = "NOTICE"
-        $State.p3_detail = "binary uses pre-T117-5 cookies.v1; upgrade to T117-5 for DVE1 encrypted cookie vault"
+        $State.p3_detail = "binary uses the older cookies.v1 format; upgrade to the current alpha for the DVE1 encrypted cookie vault"
     } else {
         $State.p3_status = "NOTICE"
         $State.p3_detail = "no cookie vault file written"
@@ -614,7 +614,7 @@ try {
         [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("snapshot-file", "open", $rqspOut, "--json"))
         $State.p5_detail = "rqsp=$($State.p5_rqsp_kb) KB (verified offline open)"
     } else {
-        $State.p5_rqsp_kb = "n/a (pre-T117-1A)"
+        $State.p5_rqsp_kb = "n/a (older alpha binary)"
         $State.p5_detail = "snapshot-file unavailable on this binary"
     }
     if ($State.chrome_compared -and (Test-Path (Join-Path $WorkDir "chrome-p1-dom.html"))) {

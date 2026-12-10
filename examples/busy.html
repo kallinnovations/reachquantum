@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Busy page test</title>
+<!-- A page whose own script freezes on purpose. Open it in Reach Quantum and in any other browser and compare.
+     Serve this folder with any local web server, for example: python3 -m http.server 8000
+     then open http://localhost:8000/busy.html -->
+<p>
+  <button onclick="busy(5000)">Freeze for 5 seconds</button>
+  <button onclick="busy(Infinity)">Freeze until stopped</button>
+  <button onclick="clicks.textContent = ++n">Count my clicks</button>
+  Clicks: <span id="clicks">0</span>
+</p>
+<div id="panel" style="height: 160px; overflow: auto; border: 1px solid gray"></div>
+<div id="text"></div>
+<script>
+  let n = 0;
+  function busy(ms) { const end = Date.now() + ms; while (Date.now() < end) {} }
+  for (let i = 1; i <= 100; i++) panel.insertAdjacentHTML("beforeend", "<p>Panel line " + i + "</p>");
+  for (let i = 1; i <= 200; i++) text.insertAdjacentHTML("beforeend", "<p>Paragraph " + i + ". Select me and copy me.</p>");
+</script>

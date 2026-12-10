@@ -737,7 +737,7 @@ else
   kill_tree "${RQ2_PID}"
   ACTIVE_SOCK=""
   P2_STATUS="SKIP"
-  P2_DETAIL="headless daemon socket unavailable (pre-T116 binary?)"
+  P2_DETAIL="headless daemon socket unavailable (older alpha binary?)"
 fi
 
 if [ "${CHROME_ENABLED}" -eq 1 ]; then
@@ -797,7 +797,7 @@ if [ "${ready}" -eq 1 ]; then
     sleep 0.6 2>/dev/null || sleep 1
     if kill -0 "${HIJACK_PID}" >/dev/null 2>&1; then
       kill_tree "${HIJACK_PID}"
-      P3_LOCK_REJECT="not-enforced (pre-T117-5)"
+      P3_LOCK_REJECT="not-enforced (older alpha binary)"
     else
       P3_LOCK_REJECT="PASS (refused)"
     fi
@@ -864,11 +864,11 @@ if [ "${ready}" -eq 1 ]; then
       P3_DETAIL="vault check failed (magic=${P3_VAULT_MAGIC})"
     fi
   elif [ -f "${PROF_DIR}/cookies.v1" ]; then
-    P3_VAULT_MAGIC="cookies.v1 (pre-T117-5)"
-    P3_PLAINTEXT_CLEAN="NOTICE (pre-T117-5 binary)"
-    P3_TAMPER_REJECT="SKIP (pre-T117-5)"
+    P3_VAULT_MAGIC="cookies.v1 (older alpha binary)"
+    P3_PLAINTEXT_CLEAN="NOTICE (older alpha binary)"
+    P3_TAMPER_REJECT="SKIP (older alpha binary)"
     P3_STATUS="NOTICE"
-    P3_DETAIL="binary uses pre-T117-5 cookies.v1; upgrade to T117-5 for DVE1 encrypted cookie vault"
+    P3_DETAIL="binary uses the older cookies.v1 format; upgrade to the current alpha for the DVE1 encrypted cookie vault"
   else
     P3_STATUS="NOTICE"
     P3_DETAIL="no cookie vault file written in ${PROF_DIR}"
@@ -1002,7 +1002,7 @@ if "${REACH_BIN}" snapshot-file save "${RQSP_OUT}" --html "${FIXTURES_DIR}/bench
     P5_DETAIL="rqsp saved (${P5_RQSP_KB} KB) but offline open failed"
   fi
 else
-  P5_RQSP_KB="n/a (pre-T117-1A)"
+  P5_RQSP_KB="n/a (older alpha binary)"
   P5_DETAIL="snapshot-file subcommand unavailable on this binary"
 fi
 

@@ -1,7 +1,11 @@
 # Third Eye
 
-Third Eye is the part of Reach Quantum that keeps the browser window in charge of the pages, not the other way
-round. A page can be slow. It should not take the window, or your other tabs, down with it.
+People like to say the web browser is the new operating system. If that's true, we thought ours deserved a real
+kernel. As it happens, we had one lying around in the basement: a modern, priority-based, preemptive multitasking
+kernel, written in no_std Rust, with no unsafe code in its scheduler or its policies. So we adapted it to our browser
+and called it Third Eye.
+
+Here is what it does for you. A page can be slow. It should not take the window, or your other tabs, down with it.
 
 Other browsers also slow down background tabs and give your input priority. What we add is this:
 
@@ -19,67 +23,65 @@ machine and the same pages. None of them is a comparison with another browser.
 While a page's own script is stuck, you can still scroll the page and the panels inside it, select text, copy it, and
 click. The selection follows your pointer in about 25 ms, even during a 5-second page freeze.
 
-When you click during a freeze, the click goes to what you clicked, and the page receives it as soon as its script
-is free.
+Clicks you make during a freeze are delivered to the page, in order, as soon as its script is free.
 
-*Measured:* a test page that runs a 5-second script, the same as the one in [See it yourself](#see-it-yourself);
-time from pointer movement to the updated selection on screen, while the script ran.
-<!-- CONFIRM machine (Air?) -->
+*Measured on a Linux server, 2026-12-10:* the [busy page](../examples/busy.html) running its 5-second script; time
+from pointer movement to the updated selection on screen while the script ran, best of three runs.
 
 ### Your input goes first
 <!-- launch-trim TE2 wave w4 -->
 
-When you type into a page that is still loading, your keys do not wait for the page to finish loading. On GitHub, the first keypress registered in 0.23 s instead of 7.2 s while the page was still loading scripts.
+When you type into a page that is still loading, your keys do not wait for the page to finish loading. On GitHub, the
+first keypress registered in 0.23 s instead of 7.2 s while the page was still loading scripts.
 
-*Measured:* github.com, a key pressed as soon as the page first appeared, while it was still loading and running its
-scripts; time until the page received the key.
-<!-- CONFIRM machine -->
+*Measured on a Linux server under load, 2026-12-10:* release builds, live github.com, a key pressed as soon as the
+page first appeared; time until the page received the key, two runs each way.
 
 ### Background tabs cost almost nothing
 <!-- launch-trim TE3 wave w3/w4 -->
 
 Tabs you are not looking at are capped to a small share of the CPU, or frozen at zero. This works on macOS, Windows
-and Linux. Hidden CNN and BBC tabs went from 92% to 3% of a CPU over 60 seconds.
+and Linux. Hidden CNN and BBC tabs went from 92% to 3% of a CPU core over 60 seconds.
 
-*Measured:* cnn.com and bbc.com loaded, then hidden behind another tab; CPU used by those tabs over the next
-60 seconds.
-<!-- CONFIRM machine; confirm "92% to 3%" is the CNN+BBC pair combined or each -->
+*Measured on a Linux server under load, 2026-12-09:* release builds, live cnn.com and bbc.com loaded, then hidden
+behind another tab; CPU used by the two hidden tabs together over the next 60 seconds, three runs each way. A frozen
+tab used no CPU at all, measured on a MacBook Air, a Windows 11 laptop and a Linux server, 2026-12-09 and 2026-12-10.
 
 ### The window stays smooth under load
 <!-- launch-trim TE4 wave w4 -->
 
 With 40 busy background tabs, the browser's worst stall before a click fell from about 45 ms to about 7 ms.
 
-*Measured:* Apple silicon MacBook Air, 40 background tabs each running a script that never rests; the longest time
-the browser window was unable to respond before each click.
+*Measured on an Apple silicon MacBook Air, 2026-12-10:* 40 background tabs each running a script that never rests;
+the longest time the browser window was unable to respond before each click, five runs each way.
 
 ### Hidden tabs shrink
 <!-- launch-trim TE5 wave w4 -->
 
-A tab you are not looking at gives most of its memory back. A hidden CNN tab drops from about 165 MB to about
-35 MB. When you switch back to it, it comes back as you left it.
+A tab you have not looked at for 5 minutes is frozen and gives most of its memory back. A hidden CNN tab drops from
+about 165 MB to about 35 MB. When you switch back to it, it comes back as you left it.
 
-*Measured:* cnn.com loaded, then hidden; memory of that tab's process before and after.
-<!-- CONFIRM machine; confirm how long the tab must stay hidden before it shrinks -->
+*Measured on a Linux server, 2026-12-09:* cnn.com loaded, then hidden; memory of that tab's process before and after,
+five runs.
 
 ### Stop works on a runaway page
 <!-- launch-trim TE6 wave w4 -->
 
-If a page's script runs away, Stop halts the page's scripts and leaves the page readable. You can still scroll,
-select and copy what it shows.
+If a page stops answering your input for more than 10 seconds, a notice offers **Stop script**, and then **Close
+tab**. Stop script halts the page's scripts and leaves the page readable: you can still scroll, select and copy what
+it shows, and its links still work.
 
-*Measured:* a test page whose script never ends (the second button in [See it yourself](#see-it-yourself)).
-<!-- CONFIRM the Stop control's name in the GUI (toolbar button? key?) -->
+*Tested 2026-12-09* with the busy page's **Freeze until stopped** button.
 
 ### Idle costs nothing
-<!-- launch-trim TE7 wave w2/w3 (confirm) -->
+<!-- launch-trim TE7 wave w2/w3 -->
 
 A still page does no work. When nothing on screen changes and no network data, timer or animation is due, Reach
 Quantum uses no CPU. That matters for battery life.
 
-*Measured:* proof `02-zero-idle-cpu` in [`verify.sh`](../verify.sh) and [`verify.ps1`](../verify.ps1): five open tabs
-at rest, CPU time of every Reach Quantum process over 10 seconds: `0.0%` (`0 ms`). You can run it yourself; see
-[Benchmarks](benchmarks.md).
+*Measured on Windows 11 and Ubuntu 24.04 (Intel Core i9-9900X), 2026-12-06:* five open tabs at rest, CPU time of
+every Reach Quantum process over 10 seconds: `0.0%` (`0 ms`). This is proof `02-zero-idle-cpu` in
+[`verify.sh`](../verify.sh) and [`verify.ps1`](../verify.ps1), so you can run it yourself; see [Benchmarks](benchmarks.md).
 
 ### Scripts compile in the background on spare cores
 <!-- launch-trim TE9 wave w4 -->
@@ -87,52 +89,32 @@ at rest, CPU time of every Reach Quantum process over 10 seconds: `0.0%` (`0 ms`
 On a first visit, the work of preparing a page's scripts is spread over spare processor cores instead of the page's
 own thread. On Microsoft sign-in, the first visit spent 4.8 s of page-thread CPU instead of 7.5 s.
 
-*Measured:* login.live.com, first visit with an empty profile; CPU time on the page's own thread.
-<!-- CONFIRM machine and core count -->
+*Measured on a Linux server under load, 2026-12-10:* login.live.com, first visit with an empty profile; CPU time on
+the page's own thread until the page was first idle, median of three runs each way.
 
 ### A post-quantum badge you can check
 <!-- launch-trim TE8 wave w4 -->
 
-The toolbar shows when a site used a post-quantum key exchange (`X25519MLKEM768`) to load the page, for example
-Cloudflare and Wikipedia, and does not show it when the site did not.
+The address bar shows a post-quantum badge when the page you are looking at was loaded over a post-quantum key
+exchange (`X25519MLKEM768`), and does not show it when it was not.
 
-*Measured:* cloudflare.com and wikipedia.org (badge shown), and sites that do not offer a post-quantum key exchange
-(no badge).
+*Checked on a MacBook Air, 2026-12-10:* cloudflare.com, wikipedia.org and news.ycombinator.com show the badge;
+www.gnu.org, which does not offer a post-quantum key exchange, does not. An independent OpenSSL client agreed on
+all four.
 
 ## See it yourself
 
 ### A page that freezes
 
-Save this as `busy.html` in an empty folder:
-
-```html
-<!doctype html>
-<meta charset="utf-8">
-<title>Busy page test</title>
-<p>
-  <button onclick="busy(5000)">Freeze for 5 seconds</button>
-  <button onclick="busy(Infinity)">Freeze until stopped</button>
-  <button onclick="clicks.textContent = ++n">Count my clicks</button>
-  Clicks: <span id="clicks">0</span>
-</p>
-<div id="panel" style="height: 160px; overflow: auto; border: 1px solid gray"></div>
-<div id="text"></div>
-<script>
-  let n = 0;
-  function busy(ms) { const end = Date.now() + ms; while (Date.now() < end) {} }
-  for (let i = 1; i <= 100; i++) panel.insertAdjacentHTML("beforeend", "<p>Panel line " + i + "</p>");
-  for (let i = 1; i <= 200; i++) text.insertAdjacentHTML("beforeend", "<p>Paragraph " + i + ". Select me and copy me.</p>");
-</script>
-```
-
-Serve the folder with any local web server, for example `python3 -m http.server 8000`, and open `http://localhost:8000/busy.html` in Reach Quantum.
+Use [`examples/busy.html`](../examples/busy.html). Serve its folder with any local web server, for example
+`python3 -m http.server 8000`, and open `http://localhost:8000/busy.html` in Reach Quantum.
 
 1. Press **Freeze for 5 seconds**. While the page is frozen, scroll the page, scroll the bordered panel, drag to
    select a few paragraphs, and copy them (`Cmd+C` on macOS, `Ctrl+C` elsewhere). Paste into another app.
 2. Press **Freeze for 5 seconds** again, then click **Count my clicks** three times during the freeze. When the
    freeze ends, the count shows your clicks.
-3. Press **Freeze until stopped**. This script never ends. Press Stop. The page stops running script and stays
-   readable.
+3. Press **Freeze until stopped**. This script never ends. Try to use the page; after 10 seconds a notice offers
+   **Stop script**. Choose it. The page stops running script and stays readable.
 
 You can open the same page in the browser you use now and compare.
 
@@ -141,7 +123,8 @@ You can open the same page in the browser you use now and compare.
 1. Open cnn.com and bbc.com in two tabs and let them finish loading.
 2. Switch to a third tab, so both are hidden.
 3. Watch the Reach Quantum processes in Activity Monitor (macOS), Task Manager (Windows) or `top` (Linux) for a
-   minute. Each tab runs in its own process. The hidden tabs' CPU falls to near zero and their memory drops.
+   minute. Each tab runs in its own process. The hidden tabs' CPU falls to near zero. After 5 minutes hidden, they
+   are frozen and their memory drops.
 4. Switch back to cnn.com. It comes back as you left it.
 
 ### Your input first
@@ -156,23 +139,24 @@ measured number, run proof `02-zero-idle-cpu`, as described in [Benchmarks](benc
 
 ### The post-quantum badge
 
-Visit cloudflare.com or wikipedia.org and look at the toolbar for the post-quantum badge. Then visit a site that does
-not offer a post-quantum key exchange; the badge is not shown. To check the key exchange from the command line, run
-`./verify.sh --online` (proof `04-post-quantum`).
+Visit cloudflare.com or wikipedia.org and look for the post-quantum badge in the address bar. Then visit
+www.gnu.org; the badge is not shown. To check the key exchange from the command line, run `./verify.sh --online`
+(proof `04-post-quantum`).
 
 ## Limits
 
 - **A page's own heavy script still runs as long as it runs.** Third Eye keeps the window and your other tabs
   responsive around it. It does not make that script finish sooner. Anything the page itself must do in answer to
   you, such as opening a menu its script draws, waits until the script is free.
-- **Hidden pages pause.** A hidden page's scripts run rarely or not at all. A page that expects to keep working in
-  the background, such as a web chat or a countdown, catches up when you switch back to it. Background push
-  notifications are not enabled in this alpha.
+- **Hidden pages pause.** A hidden page's scripts run rarely, and after 5 minutes not at all. A page that expects to
+  keep working in the background, such as a web chat or a countdown, catches up when you switch back to it.
+  Background push notifications are not enabled in this alpha.
+- **Moving pages use the processor.** Idle costs nothing only when nothing is happening. A page that animates, plays
+  something or runs timers uses the processor while you are looking at it.
 - **Spare cores need to exist.** On a machine with a single core there are no spare cores, so script preparation
   gets no faster. The gain is on a first visit; later visits reuse what was prepared.
 - **The badge describes the page itself.** It shows how the page you are looking at was loaded, not every picture
   or script the page pulls in from other sites.
 - **Your numbers will differ.** Sites change every day, and every number here was measured on one machine under the
   stated conditions. The method for each is in [Benchmarks](benchmarks.md#5-third-eye-responsiveness-background-tabs-and-memory).
-- **Desktop measurements.** Every number on this page was measured on desktop builds. On iOS, background apps follow
-  Apple's own rules.
+- **Desktop measurements.** Every number on this page was measured on desktop builds.
