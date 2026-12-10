@@ -3,14 +3,10 @@
 Third Eye is the part of Reach Quantum that keeps the browser window in charge of the pages, not the other way
 round. A page can be slow. It should not take the window, or your other tabs, down with it.
 
-Third Eye comes from D/OS, the operating system we build. D/OS is designed so that the interface answers first and
-nothing running underneath can freeze it. Reach Quantum uses the same kernel design.
-
 Other browsers also slow down background tabs and give your input priority. What we add is this:
 
 - the window keeps working (you can scroll, select, copy and click) while the page itself is stuck;
-- background tabs go to zero CPU, not just slower, on macOS, Windows and Linux;
-- the same kernel design runs our own operating system.
+- background tabs go to zero CPU, not just slower, on macOS, Windows and Linux.
 
 Every before-and-after number on this page compares Reach Quantum with and without the Third Eye change, on the same
 machine and the same pages. None of them is a comparison with another browser.

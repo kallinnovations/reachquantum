@@ -20,7 +20,7 @@ Third Eye is the part of Reach Quantum that keeps the browser window in charge o
 - **Scripts compile in the background on spare cores.** Microsoft sign-in's first visit spent `4.8 s` of page-thread CPU instead of `7.5 s`. <!-- launch-trim TE9 w4 -->
 - **A post-quantum badge.** The toolbar shows when a site used a post-quantum key exchange (`X25519MLKEM768`), for example Cloudflare and Wikipedia, and not when it didn't. <!-- launch-trim TE8 w4 -->
 
-Each before-and-after pair compares Reach Quantum with and without that Third Eye change, on the same machine and pages; none is a comparison with another browser. Other browsers also slow down background tabs and give your input priority. Our difference is that the window keeps working (scroll, select, copy, click) while the page itself is stuck, that background tabs go to zero, not just slower, on every desktop OS, and that the same kernel design runs our own operating system, D/OS, where Third Eye comes from. How each number was measured, how to try it yourself on public sites, and the limits are in [`docs/third-eye.md`](./docs/third-eye.md).
+Each before-and-after pair compares Reach Quantum with and without that Third Eye change, on the same machine and pages; none is a comparison with another browser. Other browsers also slow down background tabs and give your input priority. Our difference is that the window keeps working (scroll, select, copy, click) while the page itself is stuck, and that background tabs go to zero, not just slower, on every desktop OS. How each number was measured, how to try it yourself on public sites, and the limits are in [`docs/third-eye.md`](./docs/third-eye.md).
 
 ### Why an Independent Rust Browser Matters
 
@@ -259,8 +259,6 @@ Reach Quantum's **Midnight Glass** interface (paired with an automatic **Dayligh
 - **iOS:** `arm64e`, Metal GPU backend, **iOS BrowserEngineKit mandatory OS sandbox** + `PAC` + A19 `MIE`/`MTE` (Japan MSCA and EU DMA regions pending Apple entitlement approval).
 - **Linux:** `x86_64` and `arm64`, Vulkan / Wayland / X11 backends, `seccomp-bpf` + `Landlock` kernel sandbox.
 - **Windows:** `x86_64`, Direct3D / Vulkan backends, zero-capability Windows **AppContainer** + creation-time `WIN32K_SYSTEM_CALL_DISABLE` + `PROHIBIT_DYNAMIC_CODE_ALWAYS_ON` (ACG) + Job Objects (`--role content`), Low IL + `Win32k` disable (`--role network`).
-- **Embedded and bare-metal:** Raspberry Pi (`aarch64`) and bare-metal `x86_64` UEFI targets.
-
 ## Current Limitations
 
 - **Closed-source Public Alpha (not yet independently audited):** Reach Quantum is closed-source commercial software from Kall Innovations, LLC (Austin, TX), free for personal home use and non-commercial evaluation. It has not yet undergone an independent third-party security audit; treat Alpha 1 as an engineering preview and **do not use it for banking or primary accounts**.

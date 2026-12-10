@@ -113,4 +113,4 @@ Running `reach-quantum --profile qa replay workflow.json` without `--verify-key`
 }
 ```
 
-Execution stops immediately on the first refused or failing step and exits with code `1`, reporting the exact intent row and refusal code so CI pipelines pinpoint regressions without cascading side effects.
+Execution stops immediately on the first refused or failing step and exits with code `1`, reporting the exact step and refusal code so CI pipelines pinpoint regressions without cascading side effects.
