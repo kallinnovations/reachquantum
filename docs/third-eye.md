@@ -112,6 +112,10 @@ the page's own thread until the page was first idle, median of three runs each w
 The address bar shows a post-quantum badge when the page you are looking at was loaded over a post-quantum key
 exchange (`X25519MLKEM768`), and does not show it when it was not.
 
+![The address bar on a sample page loaded over the post-quantum key exchange X25519MLKEM768: the PQ badge is shown](assets/pq-badge.png)
+
+![The address bar on a sample page loaded over a classical key exchange: no PQ badge](assets/pq-badge-absent.png)
+
 *Checked on a MacBook Air, 2026-12-10:* sample pages served with a post-quantum key exchange show the badge, and a
 sample page served without one does not. An independent OpenSSL client agreed on every page checked.
 

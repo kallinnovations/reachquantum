@@ -57,7 +57,13 @@ Reach Quantum is built to remove most of those vulnerability classes by architec
 
 There is much more work to do. This is a Public Alpha, and we're sure there are many more bugs to find and improvements to make. Download builds on the [Releases](../../releases) page; if you hit a broken site, rendering glitch, or crash, please file a report in [GitHub Issues](../../issues/new/choose) using the provided issue templates.
 
-![Reach Quantum Midnight Glass on desktop showing the floating Swoop Rail, hanging tabs, and scroll fader](./docs/assets/midnight-glass-desktop.png)
+![Reach Quantum in Midnight Glass on desktop: a sample article page loaded over a post-quantum key exchange, with the PQ badge in the address bar, the floating Swoop Rail, hanging tabs and the scroll fader on the window edge](./docs/assets/midnight-glass-desktop.png)
+
+<p align="center">
+  <img src="./docs/assets/pq-badge.png" width="440" alt="The address bar on a sample page loaded over the post-quantum key exchange X25519MLKEM768: the PQ badge is shown" /><br />
+  <img src="./docs/assets/pq-badge-absent.png" width="440" alt="The address bar on a sample page loaded over a classical key exchange: no PQ badge" /><br />
+  <sub>The address bar's post-quantum badge: shown on a page loaded over <code>X25519MLKEM768</code> (top), absent on a page loaded over a classical key exchange (bottom).</sub>
+</p>
 
 ### Documentation
 
@@ -239,9 +245,9 @@ Reach Quantum's **Midnight Glass** interface (paired with an automatic **Dayligh
 
 #### Desktop: Arc View (The Fan) and Card Cascades (The Deck)
 
-![Reach Quantum Desktop Arc View (The Fan) with live preview and per-tab CPU and memory telemetry](./docs/assets/arc-fan-desktop.png)
+![Reach Quantum desktop Arc view (the Fan): five tabs as pills on the arc, beside a preview of the selected tab with its CPU and memory badge](./docs/assets/arc-fan-desktop.png)
 
-![Reach Quantum Desktop Card Cascades (The Deck) showing tab groups, translucent Midnight Glass backdrop, and 0.0% idle CPU badges](./docs/assets/card-deck-desktop.png)
+![Reach Quantum desktop Card view (the Deck): tabs in three groups as card cascades, each with its CPU and memory badge, under a header counting the tabs sleeping at 0.0% CPU](./docs/assets/card-deck-desktop.png)
 
 #### Mobile: Thumb-Side Arc and Card Cascades
 
