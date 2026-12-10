@@ -137,10 +137,10 @@ These describe the code, not a measurement of speed. Each was counted on 2026-12
 
 | Fact | Count |
 | :--- | :--- |
-| Crates of our own in the browser, all platforms together | `102` |
-| Our crates built `#![no_std]` (no operating-system library) | `89` of `102`; `5` more are `no_std` in some builds; the rest are the desktop shell and platform glue |
-| Our crates compiled with `#![forbid(unsafe_code)]` <!-- launch-trim FORBID-COUNT: recount on the release commit with the scan; never copy a reported number --> | `68` of `102`, including every page-engine crate, the JavaScript and WebAssembly engines and the QUIC/HTTP/3 stack |
-| `unsafe` in our own crates | about `2,100` uses, in `26` crates: memory management, SIMD, threads, and the operating-system, window and GPU glue |
-| Crates that ship in the browser, by desktop (runtime only; no build-time or macro crates) | macOS: `98` ours, `44` carried in our tree with our changes, `152` third-party packages. Windows: `97`, `44`, `154`. Linux: `96`, `45`, `172` |
+| Crates of our own in the browser, all platforms together | `108` |
+| Our crates built `#![no_std]` (no operating-system library) | `95` of `108`; `5` more are `no_std` in some builds; the rest are the desktop shell and platform glue |
+| Our crates compiled with `#![forbid(unsafe_code)]` | `75` of `108`, including every page-engine crate, the JavaScript and WebAssembly engines and the QUIC/HTTP/3 stack |
+| `unsafe` in our own crates | about `2,600` uses, in `29` crates: memory management, SIMD, threads, and the operating-system, window and GPU glue |
+| Crates that ship in the browser, by desktop (runtime only; no build-time or macro crates) | macOS: `104` ours, `44` carried in our tree with our changes, `152` third-party packages. Windows: `103`, `44`, `154`. Linux: `102`, `45`, `172` |
 | What the third-party packages do | window-system bindings (AppKit, Win32, Wayland, X11), the GPU API layer (`wgpu`), cryptographic primitives (RustCrypto), certificate path checks (`rustls-webpki`), audio output, SVG rasterising and small utilities |
 | Open-source projects we carry in our tree with our changes | listed one by one in [`THIRD-PARTY-NOTICES.txt`](../THIRD-PARTY-NOTICES.txt) |

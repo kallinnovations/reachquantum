@@ -6,7 +6,6 @@ kernel, written in Rust. So we adapted it to our browser and called it Third Eye
 
 Third Eye's policy core, which decides each tab's priority, is no_std Rust with no unsafe code; each operating
 system's own scheduler carries out those decisions through its priority controls.
-<!-- launch-trim THIRD-EYE-CORE w5: the sentence above stays only if w5 lands the policy core (te-s0a 75b52a64f3); if not, delete it -->
 
 Here is what it does for you. A page can be slow. It should not take the window, or your other tabs, down with it.
 
