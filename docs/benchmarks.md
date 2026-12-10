@@ -8,7 +8,7 @@ Measured with `./verify.sh --vs-chrome --online` on Ubuntu 24.04.5 LTS and `.\ve
 
 | Metric | Windows 11 `x86_64` | Ubuntu 24.04 `x86_64` |
 | :--- | :--- | :--- |
-| Release binary size | `33.9 MB` | `32.5 MB` (stripped) |
+| Release binary size (Alpha 1 release build, 2026-12-10) | `42.3 MB` | `40.3 MB` (stripped) |
 | 10-second idle CPU (5 tabs open, every Reach Quantum process) | `0.0%` (`0 ms`) | `0.0%` (`0 ms`) |
 | Profile cookies encrypted at rest (`03-cookie-vault`: `DVE1`, `0 B` plaintext, 1-bit tamper refused) | Pass | Pass |
 | Leftover processes after the run | `0` | `0` |
