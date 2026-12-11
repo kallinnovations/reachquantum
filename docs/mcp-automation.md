@@ -58,7 +58,7 @@ For interactive workflows where the agent is permitted to navigate, fill fields,
 }
 ```
 
-If you hold an offline commercial `.rqlic` license file, append `"--license", "/path/to/license.rqlic"` to `"args"`.
+Commercial `.rqlic` license files are not accepted by Alpha 1 (no commercial signing key is enrolled in this build).
 
 ## MCP Command-Line Flags
 
@@ -76,7 +76,7 @@ reach-quantum --mcp [--profile <name>] [--socket <path>] [--license <path.rqlic>
 | `--mcp-profile extended` | Expose the full 24-tool profile covering multi-tab management, granular actions, waits, script evaluation, screenshots, console/network logs, cookies, storage, and intent recording (default when `--mcp-profile` is omitted). |
 | `--read-only` | Enforce strict read-only admission on this MCP connection. Admits observation and capture calls on pages already open in the profile while refusing everything else (`start`, `end`, `navigate`, `act`, `evaluate`, cookie/storage writes, and tab mutations) with JSON-RPC error `-32001` (`DENIED`). |
 | `--empty-grants` | Start with an empty capability grant set where every `tools/call` fails closed with `-32001` (`DENIED`). Useful for testing client error handling and verifying zero ambient authority in the MCP bridge. |
-| `--license <path.rqlic>` | Path to a signed commercial `.rqlic` license file lifting Public Alpha session caps. |
+| `--license <path.rqlic>` | Path to a signed commercial `.rqlic` license file. Alpha 1 accepts none yet. |
 
 ## Tool Profiles
 
@@ -109,7 +109,7 @@ Exposes fine-grained control across tabs, storage, diagnostics, and capture:
 - **Privilege ranking and host filesystem protection:** Every caller carries an immutable privilege rank (`Human > Cli > Daemon > Mcp > Replay`). Callers at `Mcp` or `Replay` rank are prohibited from writing arbitrary host filesystem paths: passing a host `out` path to `record_stop` or redirecting `screenshot` outside `<profile>/artifacts/` is refused at admission (`OUT_PATH_MCP_REFUSED`). Screenshots captured by MCP agents without a host path are automatically encrypted inside `<profile>/artifacts/` using the profile's `XChaCha20-Poly1305` vault key.
 - **Password masking on screenshots and snapshots:** Password input values (`<input type="password">`) are redacted from semantic snapshots and masked at exact layout box coordinates before PNG encoding during `screenshot` captures.
 - **Granular daemon grant groups:** If you pre-start the background daemon via `reach-quantum serve --headless --profile agent-work --grant observe,navigate,capture`, the daemon itself enforces that bitmask for the lifetime of the session: even an MCP client connecting without `--read-only` cannot invoke `act`, `evaluate`, or `cookies` (`-32001 DENIED`).
-- **User-Agent integrity:** Automation callers cannot spoof `User-Agent` or `Sec-CH-UA` client-hint headers (`UA_OVERRIDE_FORBIDDEN`).
+- **User-Agent integrity:** Automation callers cannot spoof `User-Agent` or `Sec-CH-UA` client-hint headers (`EMULATE_UA_FORBIDDEN`).
 
 ## Verifying MCP Containment From the Shell
 
@@ -127,4 +127,4 @@ Request `id: 3` deterministically returns JSON-RPC error `-32001` (`DENIED`).
 
 ## Public Alpha Session Caps
 
-During the 60-day Public Alpha evaluation period, `--mcp` and `serve --headless` sessions allow up to **50 navigations** and **200 tool calls** per session (`PAGES.CLOSE` / `end` always remains permitted for clean shutdown). Once reached, subsequent calls return `ALPHA_EVAL_CAP_REACHED`. Passing a signed commercial license (`--license <path.rqlic>`) removes both session caps; contact **`info@kallinnovations.com`** for commercial licensing.
+During the 60-day Public Alpha evaluation period, `--mcp` and `serve --headless` sessions allow up to **50 navigations** and **200 tool calls** per session (`PAGES.CLOSE` / `end` always remains permitted for clean shutdown). Once reached, subsequent calls return `ALPHA_EVAL_CAP_REACHED`. Alpha 1 does not accept commercial license files yet; contact **`info@kallinnovations.com`** for commercial licensing.

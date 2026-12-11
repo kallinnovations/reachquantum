@@ -12,7 +12,7 @@ Here is what it does for you. A page can be slow. It should not take the window,
 Other browsers also slow down background tabs and give your input priority. What we add is this:
 
 - the window keeps working (you can scroll, select, copy and click) while the page itself is stuck;
-- background tabs go to zero CPU, not just slower, on macOS, Windows and Linux;
+- background tabs are frozen at zero CPU after 5 minutes hidden, not just slowed, on macOS, Windows and Linux;
 - a tab whose page crashed, or was closed for not answering, stays readable instead of turning into an error page.
 
 Every before-and-after number on this page compares Reach Quantum with and without the Third Eye change, on the same

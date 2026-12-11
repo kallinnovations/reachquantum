@@ -30,8 +30,8 @@ Starting from a clean architecture also lets Reach Quantum do things that browse
 - **The least unsafe code we can manage.** Every page-engine crate we wrote, the JavaScript and WebAssembly engines and the QUIC/HTTP/3 stack is compiled with `#![forbid(unsafe_code)]` (75 of our 108 crates). The unsafe code that remains in our own crates (about 2,600 uses, in 29 crates) sits in memory management, SIMD, threads, and the operating-system, window and GPU glue. The open-source parts we carry in our tree for HTML tokenizing (`html5ever`), layout (`taffy`) and text shaping (`rustybuzz`), and the third-party `tiny-skia` rasteriser, are `no_std` but contain some unsafe code. Measured 2026-12-10.
 - **Post-quantum security by default.** Every HTTPS and WebSocket connection offers the post-quantum hybrid key exchange `X25519MLKEM768` first, from one TLS stack in our tree, and HTTP/3 offers it first too. A site that does not support it gets a classical key exchange, and the address bar's post-quantum badge shows you which one the page you are looking at got.
 - **Idle costs nothing.** A still page uses no processor. With five tabs open at rest, every Reach Quantum process together used `0.0%` CPU (`0 ms`) over 10 seconds, measured on Windows 11 and Ubuntu 24.04, 2026-12-06. A page that animates or runs timers does use the processor; see [Current Limitations](#current-limitations).
-- **Every desktop.** macOS, Windows and Linux (Wayland and X11), with iOS and Android coming.
-- **Built for iOS.** Every browser on iPhone today runs on Apple's WebKit. Reach Quantum brings its own engine: our iOS build is designed for Apple's BrowserEngineKit, with page content, networking and drawing in separate sandboxed processes, as Apple requires. Where Apple's rules allow other engines, in Japan under the Mobile Software Competition Act and in the European Union under the Digital Markets Act, we plan to offer it once Apple approves the BrowserEngineKit entitlement. See [iOS](./docs/ios.md).
+- **Every desktop.** macOS, Windows and Linux (Wayland and X11).
+- **Designed for iOS.** Every browser on iPhone today runs on Apple's WebKit. Reach Quantum brings its own engine: our iOS build is designed for Apple's BrowserEngineKit, with page content, networking and drawing in separate sandboxed processes, as Apple requires; that isolation is not yet verified on iOS. Where Apple's rules allow other engines, in Japan under the Mobile Software Competition Act and in the European Union under the Digital Markets Act, we plan to offer it if Apple approves the BrowserEngineKit entitlement. See [iOS](./docs/ios.md).
 
 These come from how the engine was built, not from features added on top of an existing one.
 
@@ -55,7 +55,7 @@ This repository distributes Public Alpha evaluation releases ([Releases](../../r
 
 ## Automation for AI Agents and Scripts
 
-Automation is built into the `reach-quantum` binary itself; no WebDriver, external controller or extension is needed. `reach-quantum --mcp` is a native MCP server over `stdio` for any MCP client, with a compact 6-tool profile or a full 24-tool one. Every request, from MCP, the CLI or the headless daemon, passes one capability gate inside the browser: `--read-only` limits an agent to inspecting pages already open, `--empty-grants` starts with nothing allowed, and page text returned to an agent is fenced so a hostile page cannot pose as instructions. `serve --headless` keeps tabs, cookies and storage alive between CLI commands and uses no CPU while waiting. Actions can be recorded, signed and replayed, and any page can be saved as an offline `.rqsp` snapshot. Details: [MCP](./docs/mcp-automation.md), [headless CLI](./docs/headless-cli.md), [record and replay](./docs/record-and-replay.md), [snapshots](./docs/offline-snapshots.md).
+Automation is built into the `reach-quantum` binary itself; no WebDriver, external controller or extension is needed. `reach-quantum --mcp` is a native MCP server over `stdio` for any MCP client, with a compact 6-tool profile or a full 24-tool one. Every request, from MCP, the CLI or the headless daemon, passes one capability gate inside the browser: `--read-only` limits an agent to inspecting pages already open, `--empty-grants` starts with nothing allowed, and page text returned to an agent is fenced so a hostile page cannot pose as instructions. `serve --headless` keeps tabs, cookies and storage alive between CLI commands, and uses no CPU while waiting once its pages are still. Actions can be recorded, signed and replayed, and any page can be saved as an offline `.rqsp` snapshot. Details: [MCP](./docs/mcp-automation.md), [headless CLI](./docs/headless-cli.md), [record and replay](./docs/record-and-replay.md), [snapshots](./docs/offline-snapshots.md).
 
 ## Verification and Quick Start
 
@@ -118,7 +118,7 @@ Conformance suites are only half the story, so before this release we loaded mor
 - **Pictures:** pictures no longer turn grey or vanish while a page redraws or as you scroll, and very large pictures are decoded at the size they are shown, which saves memory on every platform.
 - **Scripts:** Brotli-compressed scripts run, and every script the browser cannot run names its reason in the page console.
 - **Speed on heavy pages:** cookie and storage calls from a page answer at once, scripts are compiled while they download and kept for your next visit, and style recalculation on pages with thousands of CSS variables does a fraction of the work it did.
-- **Frames:** embedded cross-site frames paint within seconds and exchange messages with their page.
+- **Frames:** embedded cross-site frames paint within seconds and exchange messages with their page. Some sign-in and human-verification widgets, reCAPTCHA among them, still show blank in Alpha 1.
 - **Recovery:** if a page's process stops responding, the tab tells you and recovers it instead of showing a blank page.
 - **Typing:** what you type stays exactly as typed while another tab is busy loading, including in search boxes that reformat as you type, switching tabs never waits on the page you leave, and the text cursor is steady and high-contrast.
 - **Text in every script:** language names and text in Armenian, Georgian, Bengali, Tamil, Malayalam, Gurmukhi, Myanmar and other scripts use the fonts already on your computer, and icon fonts load on pages that build their content with scripts.
@@ -128,7 +128,7 @@ Some sites still don't work: a few large web apps hit APIs we haven't built yet,
 
 ## Standards Conformance
 
-All conformance figures below are upstream suite runs; [`docs/benchmarks.md`](./docs/benchmarks.md) documents exactly what each run includes.
+In the WPT score below, each test counts the highest number of subtests Chrome, Firefox or Safari executed for it on `wpt.fyi` (the way Apple quotes WPT results), with our passes capped at that number. Reftests and crashtests have no subtests, so they are not in this score, and legacy encoding tables make up about half of the denominator. Full methodology is in [`docs/benchmarks.md`](./docs/benchmarks.md).
 
 ### Reach Script as a Standalone JavaScript Engine
 
@@ -136,11 +136,11 @@ All conformance figures below are upstream suite runs; [`docs/benchmarks.md`](./
 
 ### Web Platform Tests (`wpt.fyi` Full Corpus)
 
-Evaluated across the complete 127,969-test `wpt.fyi` corpus: **`2,074,481 / 2,275,702` subtests passed (`91.16%` unfiltered)** with **`0` crashes and `0` hangs**.
+Measured over the 127,969 test files of the `wpt.fyi` corpus (December 2026 build): **`2,074,481 / 2,275,702` subtests passed (`91.16%`)**, scored as described above.
 
 | WPT Subtree | Reach Quantum | Reference Browser Comparisons (`wpt.fyi`) |
 | :--- | :--- | :--- |
-| Full WPT corpus (127,969 tests) | `2,074,481 / 2,275,702` (`91.16%`) | **`0` crashes, `0` hangs** |
+| Full WPT corpus (127,969 tests) | `2,074,481 / 2,275,702` (`91.16%`) | Denominator: the highest subtest count Chrome, Firefox or Safari executed on `wpt.fyi` |
 | `WebCryptoAPI` | `70,408 / 70,802` (`99.4%`) | Ahead of Ladybird (`67,145`), Chrome (`55,952`), Firefox (`52,508`), and Safari (`47,878`) |
 | `wasm` | `191,768 / 192,213` (`99.8%`) | Ahead of Ladybird (`191,654`) and `+3,835` subtests ahead of Safari (`187,933`) |
 | `streams` / `IndexedDB` | `84.6%` / `83.0%` | Ahead of Ladybird on both (`4,906` vs `4,334`; `4,887` vs `4,516`) |
@@ -185,11 +185,11 @@ Our iOS build runs on Apple's BrowserEngineKit with its own engine, not WebKit, 
 - **iOS:** coming (see [iOS](./docs/ios.md)).
 - **Android:** coming.
 
-The release binary is about `41 MB` on every desktop (`42.3 MB` on Windows, `40.3 MB` stripped on Linux, `41.1 MB` on macOS). The sandbox used on each one is in [Security Architecture](./docs/security-architecture.md).
+The release binary is 41 to 44 MB on every desktop (`42.9 MB` on Windows, `40.9 MB` stripped on Linux x86_64, `41.6 MB` on macOS Apple silicon and `44.2 MB` on macOS Intel). The sandbox used on each one is in [Security Architecture](./docs/security-architecture.md).
 
 ## Current Limitations
 
-- **Closed-source Public Alpha (not yet independently audited):** Reach Quantum is closed-source commercial software from Kall Innovations, LLC (Austin, TX), free for personal home use and non-commercial evaluation. It has not yet undergone an independent third-party security audit; treat Alpha 1 as an engineering preview and **do not use it for banking or primary accounts**.
+- **Closed-source Public Alpha (not yet independently audited):** Reach Quantum is closed-source commercial software from Kall Innovations, LLC (Austin, TX), free for personal or internal, non-commercial evaluation and testing under [`LICENSE.txt`](./LICENSE.txt). It has not yet undergone an independent third-party security audit; treat Alpha 1 as an engineering preview and **do not use it for banking or primary accounts**.
 - **Media, WebRTC, and DRM:** `<video>`/`<audio>` codec playback, WebRTC calling, and Widevine/EME DRM are not yet enabled in Public Alpha 1.
 - **No-JIT peak compute throughput:** Deliberately omitting a JIT compiler keeps content memory strictly `W^X` (`0` `RWX` pages) and cuts startup and memory dramatically, but compute-heavy JavaScript loops run slower than multi-tier C++/assembly JITs such as V8. Some complex single-page web apps (such as large webmail or enterprise office suites) still hit missing Web APIs or rendering quirks in Alpha 1.
 - **What Third Eye does not do:** A page's own heavy script still runs as long as it runs; Third Eye keeps the window and your other tabs responsive around it, but anything the page itself must do in answer to you waits for that script. Hidden pages pause and catch up when you return to them. Idle costs nothing only when nothing is happening: a page that animates, plays something or runs timers uses the processor while you look at it. See the limits in [`docs/third-eye.md`](./docs/third-eye.md#limits).
@@ -210,8 +210,8 @@ Please do not post security vulnerabilities in public Issues. Report security fi
 
 Reach Quantum™ and Reach Script™ are closed-source commercial software developed by Kall Innovations, LLC. Core engine, protocol, and interface technologies are patent pending. The **Midnight Glass™** user interface (including its Swoop Rail™, hanging-tab silhouette, Arc/Fan, Card/Deck layouts, visual assets, icons, and shaders) is copyrighted (`© 2026 Kall Innovations, LLC. All rights reserved.`) and proprietary to Kall Innovations, LLC; publishing screenshots or evaluation binaries in this repository does not grant any license to copy, clone, redistribute, or build derivative interfaces from the Midnight Glass™ design or assets.
 
-- **Public Alpha evaluation ([`LICENSE.txt`](./LICENSE.txt)):** Free for personal home use and non-commercial evaluation. Each Public Alpha build carries a 60-day offline evaluation window checked locally on the device, against its clock and the time reported by sites you visit, with zero telemetry and no network request made for it (once an alpha build expires, simply install the latest release to continue free use, or supply a commercial `.rqlic` file). Interactive desktop GUI browsing is uncapped during the evaluation window; headless daemon (`serve --headless`) and `--mcp` sessions are capped at 50 navigations and 200 tool calls per session (`ALPHA_EVAL_CAP_REACHED`). See [`LICENSE.txt`](./LICENSE.txt) for full terms.
-- **Commercial licensing (`.rqlic`) and Vulnerability Disclosure (VDP):** Use by or for a business, school, government, or other organization requires a commercial license. Offline signed `.rqlic` license files lift the evaluation expiry and headless/MCP session caps for commercial, enterprise, SaaS/automation, and OEM deployments. Each `.rqlic` file is verified offline using a composite classical + post-quantum signature combining **`Ed25519`** (classical elliptic-curve signatures) and **`SLH-DSA-SHA2-128s`** (NIST FIPS 205 stateless hash-based post-quantum signatures, whose security relies solely on SHA-256 hash resistance). For commercial licensing inquiries, contact **`info@kallinnovations.com`**; for security vulnerability reports, see [`SECURITY.md`](./SECURITY.md) or email **`info@kallinnovations.com`**.
+- **Public Alpha evaluation ([`LICENSE.txt`](./LICENSE.txt)):** Free for personal or internal, non-commercial evaluation and testing; LICENSE.txt governs. Each Public Alpha build carries a 60-day offline evaluation window checked locally on the device, against its clock and the time reported by sites you visit, with zero telemetry and no network request made for it (once an alpha build expires, install the latest release to continue free use). Interactive desktop GUI browsing is uncapped during the evaluation window; headless daemon (`serve --headless`) and `--mcp` sessions are capped at 50 navigations and 200 tool calls per session (`ALPHA_EVAL_CAP_REACHED`). See [`LICENSE.txt`](./LICENSE.txt) for full terms.
+- **Commercial licensing (`.rqlic`) and Vulnerability Disclosure (VDP):** Use by or for a business, school, government, or other organization requires a commercial license. Offline signed `.rqlic` license files will lift the evaluation expiry and headless/MCP session caps for commercial deployments; Alpha 1 has no commercial signing key enrolled, so it does not accept a `.rqlic` file yet. Each `.rqlic` file is verified offline using a composite classical + post-quantum signature combining **`Ed25519`** (classical elliptic-curve signatures) and **`SLH-DSA-SHA2-128s`** (NIST FIPS 205 stateless hash-based post-quantum signatures, whose security relies solely on SHA-256 hash resistance). For commercial licensing inquiries, contact **`info@kallinnovations.com`**; for security vulnerability reports, see [`SECURITY.md`](./SECURITY.md) or email **`info@kallinnovations.com`**.
 - **Third-party notices ([`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt)):** Reach Quantum contains zero GPL or LGPL code and zero MPL-licensed engine code (Mozilla's standard MPL-2.0 Public Suffix List and CA root data tables are bundled as data files). All third-party Rust crates, MIT/BSD-derived components, data tables, and fonts are documented in full in [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt), and every release carries its own matching copy inside the app.
 
 ---

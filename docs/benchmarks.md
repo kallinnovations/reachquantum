@@ -1,6 +1,6 @@
 # Benchmarks, Conformance, and Local Verification
 
-Every headline resource, idle-CPU, security, and standards-conformance figure for Reach Quantum is either directly reproducible on your own machine through the bundled verification scripts (`verify.sh` and `verify.ps1`) or measured against unfiltered upstream browser test suites (`wpt.fyi`). Each figure carries the machine and date it was measured on. The Third Eye figures in [Section 5](#5-third-eye-responsiveness-background-tabs-and-memory) were measured on our own test machines under the conditions stated there; most of them can be checked by hand on public sites, as described in [Third Eye](third-eye.md#see-it-yourself).
+Every headline resource, idle-CPU and security figure for Reach Quantum is either directly reproducible on your own machine through the bundled verification scripts (`verify.sh` and `verify.ps1`) or measured on our own machines as stated, and the Web Platform Tests score is scored against `wpt.fyi` data as described in Section 3. Each figure carries the machine and date it was measured on. The Third Eye figures in [Section 5](#5-third-eye-responsiveness-background-tabs-and-memory) were measured on our own test machines under the conditions stated there; most of them can be checked by hand on public sites, as described in [Third Eye](third-eye.md#see-it-yourself).
 
 ## 1. Resource Footprint and Idle CPU
 
@@ -8,7 +8,7 @@ Measured with `./verify.sh --vs-chrome --online` on Ubuntu 24.04.5 LTS and `.\ve
 
 | Metric | Windows 11 `x86_64` | Ubuntu 24.04 `x86_64` |
 | :--- | :--- | :--- |
-| Release binary size (Alpha 1 release build, 2026-12-10) | `42.3 MB` | `40.3 MB` (stripped) |
+| Release binary size (Alpha 1 release build, 2026-12-11) | `42.9 MB` | `40.9 MB` (stripped) |
 | 10-second idle CPU (5 tabs open, every Reach Quantum process) | `0.0%` (`0 ms`) | `0.0%` (`0 ms`) |
 | Profile cookies encrypted at rest (`03-cookie-vault`: `DVE1`, `0 B` plaintext, 1-bit tamper refused) | Pass | Pass |
 | Leftover processes after the run | `0` | `0` |
@@ -52,7 +52,7 @@ All verification scripts are plain-text and inspectable in this repository — n
 | `01-perf` | Measures on-disk application size (`MB`), cold start to first rendered page (`ms`), and full process-tree RSS (`MiB`) on `fixtures/bench-dashboard.html`. |
 | `02-zero-idle-cpu` | Opens 5 local HTML tabs (`bench-dashboard`, `tab-article`, `tab-forms`, `tab-grid`, `tab-table`), waits for settle, and samples OS process-tree CPU time across a 10-second idle window (side-by-side against Chrome when `--vs-chrome` is passed). |
 | `03-cookie-vault` | Stores a sentinel cookie, verifies `cookies.v2` carries `DVE1` (`XChaCha20-Poly1305`) magic and `0` plaintext sentinel bytes on disk, flips 1 bit of ciphertext to confirm deterministic authentication rejection, and verifies concurrent profile lock refusal. |
-| `04-post-quantum` | With `--online`, performs a live TLS 1.3 / HTTP/3 hybrid post-quantum (`X25519MLKEM768`) handshake probe and verifies composite (`Ed25519` + `SLH-DSA-SHA2-128s`) signature support. |
+| `04-post-quantum` | With `--online`, performs a live TLS 1.3 / HTTP/3 hybrid post-quantum (`X25519MLKEM768`) handshake probe. |
 | `05-headless-mcp` | Verifies open tabs and `localStorage` survive a full headless daemon restart, confirms `--mcp --empty-grants` fails closed with JSON-RPC `-32001 DENIED`, and round-trips a `<100 KB` SHA-256-verified `.rqsp` offline snapshot with `0 B` network access. |
 | `06-conformance` | Executes a 25-assertion offline HTML5, CSS3, DOM, ES2024, and Import-Map micro-suite (`fixtures/conformance/micro-suite.html`) in under 5 seconds. |
 
@@ -68,16 +68,15 @@ All verification scripts are plain-text and inspectable in this repository — n
 
 ## 3. Unfiltered Standards Conformance
 
-Many experimental engines report pass rates over curated subsets of specifications. Every conformance number below uses the **full, unfiltered upstream denominator**.
+The WPT score works like this: each test counts the highest number of subtests Chrome, Firefox or Safari executed for it on `wpt.fyi` (the way Apple quotes WPT results), with our passes capped at that number. Reftests and crashtests have no subtests, so they are not in this score, and legacy encoding tables make up about half of the denominator. Other browsers' passes are capped the same way.
 
 ### Official Web Platform Tests (`wpt.fyi` Full Corpus)
 
-- **Full-corpus unfiltered score:** **`2,074,481 / 2,275,702` subtests passed (`91.16%`)** across all **127,969** upstream WPT test files (alternative `2,212,670` denominator: **`93.75%`**).
-- **Stability under adversarial edge cases:** **`0` crashes and `0` hangs** across the entire 2.27-million-subtest run.
+- **Score:** **`2,074,481 / 2,275,702` subtests passed (`91.16%`)** over the **127,969** test files of the `wpt.fyi` corpus (against a `2,212,670` denominator: **`93.75%`**).
 
 | WPT Subtree | Reach Quantum Score | Upstream `wpt.fyi` Context |
 | :--- | :--- | :--- |
-| **Full WPT Corpus (127,969 tests)** | **`2,074,481 / 2,275,702` (`91.16%`)** | **`0` crashes, `0` hangs** |
+| **Full WPT Corpus (127,969 tests)** | **`2,074,481 / 2,275,702` (`91.16%`)** | Denominator: the highest subtest count Chrome, Firefox or Safari executed on `wpt.fyi` |
 | **`WebCryptoAPI`** | **`70,408 / 70,802` (`99.4%`)** | Ahead of Ladybird (`67,145`), Chrome (`55,952`), Firefox (`52,508`), and Safari (`47,878`) |
 | **`wasm`** | **`191,768 / 192,213` (`99.8%`)** | Ahead of Ladybird (`191,654`) and `+3,835` subtests ahead of Safari, running 100% interpreted under `W^X` |
 | **`streams` / `IndexedDB`** | **`4,906 / 5,800` (`84.6%`) / `4,887 / 5,887` (`83.0%`)** | Ahead of Ladybird on both (`4,334` and `4,516`) |
@@ -99,7 +98,7 @@ Reach Quantum's pure-Rust cryptographic stack and untrusted-input parsers are ve
 - **NIST ACVP (Automated Cryptographic Validation Protocol) — `132 / 132` (`100%` PASS):**
   - **FIPS 203 `ML-KEM-768` (`80 / 80` PASS):** Used in `X25519MLKEM768` hybrid post-quantum TLS 1.3 and QUIC / HTTP/3.
   - **FIPS 205 `SLH-DSA-SHA2-128s` (`52 / 52` PASS):** Used in composite post-quantum `.rqlic` commercial license verification and Record & Replay intent tape seals.
-- **Adversarial Fuzzing & Sanitizers:** **`11.2M+` fuzz inputs** with `0` crashes across HTML, CSS, JavaScript, image, font, SVG, and DOBJ decoders; **`89 / 89` `cargo miri`** checks; and Linux/Apple Silicon **`ASan`/`LSan`** verification with **`0 B`** keychain leaks.
+- **Adversarial Fuzzing & Sanitizers:** **`11.2M+` fuzz inputs** with `0` crashes across the HTML, CSS, JavaScript, image and SVG decoders, the HTTP, TLS, QUIC and WebSocket parsers, and the signature and encrypted-profile formats; **`89 / 89` `cargo miri`** checks; and Linux/Apple Silicon **`ASan`/`LSan`** verification with **`0 B`** keychain leaks.
 
 ## 5. Third Eye: Responsiveness, Background Tabs, and Memory
 
@@ -129,7 +128,7 @@ Each row above has a measurement receipt kept by Kall Innovations: the build, th
 6. **Stop on a runaway page** (2026-12-09): a script that never ends, then Stop script; the page checked for further script work, and for scrolling, selection and links.
 7. **Idle** (Windows 11 and Ubuntu 24.04, 2026-12-06): proof `02-zero-idle-cpu` in Section 1, which you can run yourself.
 8. **Background script compiling** (a Linux server under load, 2026-12-10): page-thread CPU on a first visit to a script-heavy live sample sign-in page with a fresh profile, until the page was first idle; median of three runs with and three without spare-core compiling.
-9. **Post-quantum badge** (a MacBook Air, 2026-12-10): the badge checked on four sites, and the key exchange each site used confirmed with an independent OpenSSL client.
+9. **Post-quantum badge** (a MacBook Air, 2026-12-10): the badge checked on four sites, and the key exchange confirmed with an independent OpenSSL client on three of them.
 
 ## 6. Architecture Facts
 

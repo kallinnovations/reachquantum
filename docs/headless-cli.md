@@ -20,7 +20,7 @@ These flags may precede any headless subcommand:
 | `--socket <path>` | Override the daemon Unix domain socket / IPC endpoint path (useful for isolated CI jobs and temporary test directories). |
 | `--license <path.rqlic>` | Supply an offline signed commercial `.rqlic` license file. |
 | `--json` | Emit structured JSON output for commands such as `snapshot` and `snapshot-file` that otherwise print human-readable summaries. |
-| `--read-only` | Restrict this CLI invocation at the admission gate to non-mutating inspection commands only. |
+| `--read-only` | Restrict page commands this CLI invocation sends to the daemon (navigation, actions, scripts, cookie and storage writes) to inspection only. It does not apply to `stop`, `session close`, `profile`, `record keygen`, `record sign`, `replay` or `snapshot-file`. |
 
 ## Typical Workflow
 
@@ -72,11 +72,8 @@ Supported `--grant` comma-separated capability groups on `serve --headless`:
 reach-quantum profile list
 reach-quantum profile create <name>
 reach-quantum profile delete <name>
-reach-quantum profile export <name> <out-file>
-reach-quantum profile import <name> <bundle-file>
 ```
 
-`profile export` refuses to run unless the environment variable `DOS_PAGES_EXPORT_PASSPHRASE` holds a passphrase. It writes a bundle sealed with that passphrase (Argon2id and `XChaCha20-Poly1305`), not plain JSON; keep the passphrase to import it.
 
 ### Tabs and Navigation
 

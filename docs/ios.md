@@ -16,7 +16,7 @@ The Reach Quantum column describes the design of the coming iOS build.
 
 | Property | Reach Quantum (Default, iOS build coming) | Safari (Default) | Safari (Lockdown Mode) |
 | :--- | :--- | :--- | :--- |
-| Content process codebase | Pure Rust (`#![no_std]` `#![forbid(unsafe_code)]`; zero C/C++ content parsers) | C / C++ (WebKit, JavaScriptCore) | C / C++ (WebKit, JavaScriptCore) |
+| Content process codebase | Rust (page engine crates `#![no_std]` and `#![forbid(unsafe_code)]`; zero C/C++ content parsers) | C / C++ (WebKit, JavaScriptCore) | C / C++ (WebKit, JavaScriptCore) |
 | JS and WebAssembly execution | Bytecode/structured interpreter (`W^X`, zero JIT) | Multi-tier JIT (`MAP_JIT`) | Interpreter only (JIT disabled) |
 | WebAssembly support | Enabled (`99.8%` WPT, interpreted) | Enabled (JIT) | Disabled |
 | Custom web fonts (`@font-face`) | Enabled (bounds-checked Rust font shaper) | Enabled | Blocked |
