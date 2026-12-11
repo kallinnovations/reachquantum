@@ -91,7 +91,7 @@ When driven via `--mcp` or `serve --headless`, Reach Quantum treats the AI agent
 
 ## 7. Evaluating a Closed-Source Alpha Independently (Zero Blind Trust)
 
-Reach Quantum is developed by **Kall Innovations, LLC** (Austin, TX). It is proprietary, closed-source software that includes patent-pending technology, distributed as evaluation binaries during Public Alpha 1. It has **not** yet undergone an independent third-party security audit. We do not ask evaluators for blind trust:
+Reach Quantum is developed by **Kall Innovations, LLC**. It is proprietary, closed-source software that includes patent-pending technology, distributed as evaluation binaries during Public Alpha 1. It has **not** yet undergone an independent third-party security audit. We do not ask evaluators for blind trust:
 
 - **Do not use Public Alpha 1 for banking or primary personal/corporate accounts.** Evaluate it inside a disposable VM, container, or isolated test user account if you want strict separation from your daily host.
 - **No `curl | sh` installers:** Download the release archive and `SHA256SUMS.txt` directly from GitHub Releases and verify the SHA-256 checksum locally before extracting. *(macOS builds are signed with Kall Innovations' Apple Developer ID and notarized by Apple. Windows Alpha 1 builds are not yet code-signed, so SmartScreen may warn on first run.)*
