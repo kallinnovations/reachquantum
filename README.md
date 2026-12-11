@@ -31,7 +31,7 @@ Starting from a clean architecture also lets Reach Quantum do things that browse
 - **Post-quantum security by default.** Every HTTPS and WebSocket connection offers the post-quantum hybrid key exchange `X25519MLKEM768` first, from one TLS stack in our tree, and HTTP/3 offers it first too. A site that does not support it gets a classical key exchange, and the address bar's post-quantum badge shows you which one the page you are looking at got.
 - **Idle costs nothing.** A still page uses no processor. With five tabs open at rest, every Reach Quantum process together used `0.0%` CPU (`0 ms`) over 10 seconds, measured on Windows 11 and Ubuntu 24.04, 2026-12-06. A page that animates or runs timers does use the processor; see [Current Limitations](#current-limitations).
 - **Every desktop.** macOS, Windows and Linux (Wayland and X11), with iOS and Android coming.
-- **Built for iOS, coming soon to Japan and the EU.** Every browser on iPhone today runs on Apple's WebKit. Reach Quantum brings its own engine: our iOS build runs on Apple's BrowserEngineKit, with page content, networking and drawing in separate sandboxed processes, as Apple requires. We plan to roll it out in Japan, under the Mobile Software Competition Act, and in the European Union, under the Digital Markets Act, once Apple approves the BrowserEngineKit entitlement. See [iOS](./docs/ios.md).
+- **Built for iOS.** Every browser on iPhone today runs on Apple's WebKit. Reach Quantum brings its own engine: our iOS build is designed for Apple's BrowserEngineKit, with page content, networking and drawing in separate sandboxed processes, as Apple requires. Where Apple's rules allow other engines, in Japan under the Mobile Software Competition Act and in the European Union under the Digital Markets Act, we plan to offer it once Apple approves the BrowserEngineKit entitlement. See [iOS](./docs/ios.md).
 
 These come from how the engine was built, not from features added on top of an existing one.
 
@@ -118,7 +118,7 @@ Conformance suites are only half the story, so before this release we loaded mor
 - **Pictures:** pictures no longer turn grey or vanish while a page redraws or as you scroll, and very large pictures are decoded at the size they are shown, which saves memory on every platform.
 - **Scripts:** Brotli-compressed scripts run, and every script the browser cannot run names its reason in the page console.
 - **Speed on heavy pages:** cookie and storage calls from a page answer at once, scripts are compiled while they download and kept for your next visit, and style recalculation on pages with thousands of CSS variables does a fraction of the work it did.
-- **Frames:** embedded cross-site frames paint within seconds and exchange messages with their page, which sign-in and human-verification widgets rely on.
+- **Frames:** embedded cross-site frames paint within seconds and exchange messages with their page.
 - **Recovery:** if a page's process stops responding, the tab tells you and recovers it instead of showing a blank page.
 - **Typing:** what you type stays exactly as typed while another tab is busy loading, including in search boxes that reformat as you type, switching tabs never waits on the page you leave, and the text cursor is steady and high-contrast.
 - **Text in every script:** language names and text in Armenian, Georgian, Bengali, Tamil, Malayalam, Gurmukhi, Myanmar and other scripts use the fonts already on your computer, and icon fonts load on pages that build their content with scripts.
@@ -128,7 +128,7 @@ Some sites still don't work: a few large web apps hit APIs we haven't built yet,
 
 ## Standards Conformance
 
-All conformance figures below are unfiltered upstream suite runs with zero subset cherry-picking or denominator filtering. Full methodology is documented in [`docs/benchmarks.md`](./docs/benchmarks.md).
+All conformance figures below are upstream suite runs; [`docs/benchmarks.md`](./docs/benchmarks.md) documents exactly what each run includes.
 
 ### Reach Script as a Standalone JavaScript Engine
 
