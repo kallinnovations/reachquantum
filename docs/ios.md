@@ -7,7 +7,7 @@ Reach Quantum compiles natively for iOS, and the iOS build is coming. It is desi
 We plan to roll it out in Japan, under the Mobile Software Competition Act, and in the European Union, under the Digital Markets Act, once Apple approves the BrowserEngineKit entitlement. Under Apple's platform rules, non-WebKit iOS browser engines require that approval and are restricted to eligible jurisdictions. Desktop builds have no regional restrictions.
 
 <p align="center">
-  <img src="./assets/ios-jp-page.png" width="320" alt="Reach Quantum rendering a Japanese article page live on iOS 27 with the bottom Midnight Glass Swoop Rail" />
+  <img src="./assets/ios-jp-page.png" width="320" alt="Reach Quantum rendering a Japanese article page in the iOS 27 Simulator with the bottom Midnight Glass Swoop Rail" />
 </p>
 
 ## Architectural comparison on iOS

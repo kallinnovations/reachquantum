@@ -57,7 +57,7 @@ the longest time the browser window was unable to respond before each click, fiv
 
 ### Hidden tabs shrink
 
-A tab you have not looked at for 5 minutes is frozen and gives most of its memory back. After five minutes hidden, a heavy
+A tab you have not looked at for 5 minutes is frozen, and on macOS and Linux it gives most of its memory back. After five minutes hidden, a heavy
 sample news page drops from about 165 MB to about 35 MB. When you switch back to it, it comes back as you left it.
 
 *Measured on a Linux server, 2026-12-09:* a heavy live sample news page loaded, then hidden; memory of that tab's process before it was
@@ -141,7 +141,7 @@ You can open the same page in the browser you use now and compare.
 2. Switch to a third tab, so both are hidden.
 3. Watch the Reach Quantum processes in Activity Monitor (macOS), Task Manager (Windows) or `top` (Linux) for a
    minute. Each tab runs in its own process. The hidden tabs' CPU falls to near zero. After 5 minutes hidden, they
-   are frozen and their memory drops.
+   are frozen, and on macOS and Linux their memory drops.
 4. Switch back to one of them. It comes back as you left it.
 
 ### Your input first

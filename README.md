@@ -4,13 +4,13 @@
 
 Reach Quantum™ is a free, closed-source independent web browser written in Rust by **Kall Innovations, LLC** (Austin, TX). It is not a fork or wrapper around Chromium/Blink, WebKit, or Gecko; it contains zero GPL or LGPL code and zero MPL-licensed engine code (only Mozilla's standard MPL-2.0 Public Suffix List and CA root data tables are bundled, along with permissive Rust crates and MIT/BSD-licensed components documented in full in [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt)).
 
-Kall Innovations needed a browser engine that met strict security, memory and architectural standards, so we built one from scratch in Rust. That let us rethink what a daily-driver web browser can be: practical on real websites, with memory-safe zero-JIT security, post-quantum cryptography, process containment, better tab handling and built-in automation for AI agents and scripts. Several upcoming capabilities remain unannounced, and core elements of the technology are patent pending.
+Kall Innovations needed a browser engine that met strict security, memory and architectural standards, so we built our own in Rust. That let us rethink what a daily-driver web browser can be: practical on real websites, with memory-safe zero-JIT security, post-quantum cryptography, process containment, better tab handling and built-in automation for AI agents and scripts. Several upcoming capabilities remain unannounced, and core elements of the technology are patent pending.
 
 ### Why an Independent Rust Browser Matters
 
 According to Microsoft Security Response Center (MSRC) and Chromium security telemetry, roughly 70% of browser vulnerabilities are C and C++ memory-safety bugs (such as use-after-free, buffer overflows, and type confusion). Add JavaScript and WebAssembly JIT (just-in-time) compiler bugs and untrusted GPU shader compiler bugs, and those categories account for roughly 80% or more of serious browser exploits used in the wild.
 
-Reach Quantum is built to remove most of those vulnerability classes by architecture rather than chasing them patch by patch: a page engine, JavaScript engine and WebAssembly runtime written in memory-safe Rust with `#![forbid(unsafe_code)]`; no JIT, so no memory page is ever both writable and executable (`W^X`); every page-content and network process inside the operating system's own sandbox, with a separate process for each tab and each cross-origin frame; and no untrusted WebGL or WebGPU shaders handed to the GPU driver. How each layer works is in [Security Architecture](./docs/security-architecture.md); how each number was measured is in [Benchmarks](./docs/benchmarks.md).
+Reach Quantum is built to remove most of those vulnerability classes by architecture rather than chasing them patch by patch: a page engine, JavaScript engine and WebAssembly runtime written in memory-safe Rust with `#![forbid(unsafe_code)]`; no JIT, so no memory page in a content process is ever both writable and executable (`W^X`); every page-content and network process inside the operating system's own sandbox, with a separate process for each tab and each cross-origin frame; and no untrusted WebGL or WebGPU shaders handed to the GPU driver. How each layer works is in [Security Architecture](./docs/security-architecture.md); how each number was measured is in [Benchmarks](./docs/benchmarks.md).
 
 Starting from a clean architecture also lets Reach Quantum do things that browsers built on older engines cannot easily replicate. Automation for AI agents is built into the browser itself rather than bolted on: a native MCP server and a headless daemon in the same binary, one capability gate that every agent request passes, page text fenced so a hostile page cannot pose as instructions to the agent, and actions that can be recorded, signed and replayed. It is also the foundation for AI capabilities we have not announced yet. See [Automation for AI Agents and Scripts](#automation-for-ai-agents-and-scripts).
 
@@ -161,10 +161,10 @@ The full design, the per-OS sandbox table, and the cryptographic and fuzzing res
 
 ## iOS
 
-Our iOS build runs on Apple's BrowserEngineKit with its own engine, not WebKit, and needs no JIT entitlements. We plan to roll it out in Japan, under the Mobile Software Competition Act, and in the European Union, under the Digital Markets Act, once Apple approves the BrowserEngineKit entitlement. The design, a comparison with Safari and Lockdown Mode, and what is not yet verified on iOS are in [iOS](./docs/ios.md).
+Our iOS build is designed for Apple's BrowserEngineKit, with its own engine, not WebKit, and needs no JIT entitlements. We plan to offer it in Japan, under the Mobile Software Competition Act, and in the European Union, under the Digital Markets Act, if Apple approves the BrowserEngineKit entitlement. The design, a comparison with Safari and Lockdown Mode, and what is not yet verified on iOS are in [iOS](./docs/ios.md).
 
 <p align="center">
-  <img src="./docs/assets/ios-jp-page.png" width="320" alt="Reach Quantum rendering a Japanese article page live on iOS 27 with the bottom Midnight Glass Swoop Rail" />
+  <img src="./docs/assets/ios-jp-page.png" width="320" alt="Reach Quantum rendering a Japanese article page in the iOS 27 Simulator with the bottom Midnight Glass Swoop Rail" />
 </p>
 
 ## Midnight Glass Interface
@@ -182,8 +182,7 @@ Our iOS build runs on Apple's BrowserEngineKit with its own engine, not WebKit, 
 - **macOS:** Apple silicon (`arm64`) and Intel (`x86_64`), Metal.
 - **Linux:** `x86_64` and `arm64`, Vulkan, Wayland and X11.
 - **Windows:** `x86_64`, Direct3D and Vulkan.
-- **iOS:** coming (see [iOS](./docs/ios.md)).
-- **Android:** coming.
+- **iOS:** planned (see [iOS](./docs/ios.md)).
 
 The release binary is 41 to 44 MB on every desktop (`42.9 MB` on Windows, `40.9 MB` stripped on Linux x86_64, `41.6 MB` on macOS Apple silicon and `44.2 MB` on macOS Intel). The sandbox used on each one is in [Security Architecture](./docs/security-architecture.md).
 
