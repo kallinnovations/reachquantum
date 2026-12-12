@@ -3,9 +3,17 @@
 .SYNOPSIS
   Reach Quantum Alpha Self-Verification & Chrome Side-by-Side Benchmark Pack (Windows 10/11).
 .DESCRIPTION
-  Runs all 6 self-verifying headless proofs against reach-quantum.exe and optionally compares
+  Runs the 6 self-verifying headless proofs against reach-quantum.exe and optionally compares
   fairly against local Google Chrome / Chromium using a clean temporary profile (your real
-  Chrome profile is never read or modified). Emits verify-report.md and verify-report.json.
+  Chrome profile is never read or modified). Every Reach Quantum run gets its own throwaway
+  REACH_QUANTUM_DATA_DIR. Emits verify-report.md and verify-report.json.
+
+  Exit status: 0 when no proof FAILs (PASS, WARN and SKIP do not fail a run), 1 when any
+  proof FAILs, 2 when no executable reach-quantum.exe is found.
+.PARAMETER Online
+  Run the live post-quantum TLS 1.3 (X25519MLKEM768) probe; without it proof 04 is SKIP.
+.PARAMETER SelfTest
+  Check the pack's own files and report writer; runs no proof (every proof is SKIP).
 #>
 [CmdletBinding()]
 param(
@@ -14,10 +22,6 @@ param(
     [switch]$NoChrome,
     [string]$ChromeBin = "",
     [switch]$Online,
-    [string]$WptDir = "",
-    [string]$Test262Dir = "",
-    [string]$WycheproofDir = "",
-    [string]$AcvpDir = "",
     [string]$Out = ".\verify-report.md",
     [string]$Json = ".\verify-report.json",
     [switch]$SelfTest
@@ -27,12 +31,24 @@ $ErrorActionPreference = "Stop"
 
 $ScriptDir   = Split-Path -Parent $MyInvocation.MyCommand.Path
 $FixturesDir = Join-Path $ScriptDir "fixtures"
-$RepoRoot    = Resolve-Path (Join-Path $ScriptDir "..\..") -ErrorAction SilentlyContinue
-if ($RepoRoot) { $RepoRoot = $RepoRoot.Path } else { $RepoRoot = "" }
 
 $WorkDir = Join-Path ([System.IO.Path]::GetTempPath()) ("rq-verify-" + [System.Guid]::NewGuid().ToString("N").Substring(0, 8))
 New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null
 $SpawnedPids = New-Object System.Collections.Generic.List[int]
+$VerifySetEphemeralKey = $false
+$ExitCode = 1   # set to the real status once the proofs have run; an unexpected error leaves it 1
+
+# When the Windows data protection service is unavailable (some service accounts and containers), the headless daemon
+# needs a profile key from the environment: a per-run random key, removed again when the run ends.
+function Enable-HeadlessVerifyVaultFallback {
+    if (-not $env:REACH_QUANTUM_VAULT_KEY_HEX) {
+        $bytes = New-Object byte[] 32
+        $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+        try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+        $env:REACH_QUANTUM_VAULT_KEY_HEX = ([System.BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
+        $script:VerifySetEphemeralKey = $true
+    }
+}
 
 function Get-TreePids {
     param([int]$RootPid)
@@ -92,18 +108,19 @@ function Get-TreeCpuMs {
 
 function Find-ReachBin {
     param([string]$Explicit)
-    if ($Explicit -and (Test-Path $Explicit)) { return (Resolve-Path $Explicit).Path }
+    if ($Explicit) {
+        # An explicit path must name an existing file: never fall back to another binary.
+        if (Test-Path -LiteralPath $Explicit -PathType Leaf) { return (Resolve-Path -LiteralPath $Explicit).Path }
+        return ""
+    }
     $cands = @(
         (Join-Path $ScriptDir "reach-quantum.exe"),
         (Join-Path (Get-Location).Path "reach-quantum.exe")
     )
-    if ($RepoRoot) {
-        $cands += (Join-Path $RepoRoot "target\release\reach-quantum.exe")
-    }
     $cmd = Get-Command "reach-quantum.exe" -ErrorAction SilentlyContinue
     if ($cmd) { $cands += $cmd.Source }
     foreach ($c in $cands) {
-        if ($c -and (Test-Path $c)) { return (Resolve-Path $c).Path }
+        if ($c -and (Test-Path -LiteralPath $c -PathType Leaf)) { return (Resolve-Path -LiteralPath $c).Path }
     }
     return ""
 }
@@ -124,9 +141,9 @@ function Find-ChromeBin {
 }
 
 function Wait-DaemonReady {
-    param([string]$DataDir, [string]$Profile, [int]$TimeoutMs = 5000)
-    $addrPath = Join-Path $DataDir "profiles\$Profile\daemon.addr"
-    $tokenPath = Join-Path $DataDir "profiles\$Profile\daemon.token"
+    param([string]$DataDir, [string]$ProfileName, [int]$TimeoutMs = 5000)
+    $addrPath = Join-Path $DataDir "profiles\$ProfileName\daemon.addr"
+    $tokenPath = Join-Path $DataDir "profiles\$ProfileName\daemon.token"
     $waited = 0
     while ($waited -lt $TimeoutMs) {
         if ((Test-Path $addrPath) -and (Test-Path $tokenPath)) { return $true }
@@ -201,7 +218,8 @@ function To-FileUrl {
 function To-ReachFileUrl {
     param([string]$PathStr)
     $full = (Resolve-Path $PathStr).Path
-    return "file://" + ($full -replace '\\', '/')
+    $slashPath = ($full -replace '\\', '/').TrimStart('/')
+    return "file:///" + $slashPath
 }
 
 function Get-FileSha256 {
@@ -216,6 +234,21 @@ function Test-FileContainsAscii {
     $bytes = [System.IO.File]::ReadAllBytes($PathStr)
     $text = [System.Text.Encoding]::ASCII.GetString($bytes)
     return $text.Contains($Needle)
+}
+
+# Start a headless daemon for one proof; retry once with a per-run profile key when the OS key store is unavailable.
+function Start-ReachDaemon {
+    param([string]$DataDir, [string]$ProfileName)
+    $env:REACH_QUANTUM_DATA_DIR = $DataDir
+    $proc = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", $ProfileName) -PassThru -WindowStyle Hidden
+    $SpawnedPids.Add($proc.Id)
+    if (Wait-DaemonReady -DataDir $DataDir -ProfileName $ProfileName) { return @{ Proc = $proc; Ready = $true } }
+    Stop-ProcessTree -RootPid $proc.Id
+    if ($script:VerifySetEphemeralKey -or $env:REACH_QUANTUM_VAULT_KEY_HEX) { return @{ Proc = $proc; Ready = $false } }
+    Enable-HeadlessVerifyVaultFallback
+    $proc = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", $ProfileName) -PassThru -WindowStyle Hidden
+    $SpawnedPids.Add($proc.Id)
+    return @{ Proc = $proc; Ready = (Wait-DaemonReady -DataDir $DataDir -ProfileName $ProfileName) }
 }
 
 # Host metadata
@@ -242,18 +275,25 @@ $State = [ordered]@{
     p3_status = "SKIP"; p3_detail = "not run"
     p3_magic = "n/a"; p3_clean = "n/a"; p3_tamper = "n/a"; p3_lock = "n/a"
     p4_status = "SKIP"; p4_detail = "not run"
-    p4_tls = "SKIP (offline; pass -Online)"
-    p4_recipe = "Composite PQ (Ed25519 64B + NIST FIPS 205 SLH-DSA-SHA2-128s 7,856B)"
-    p4_wycheproof = "published (pass -WycheproofDir <path> to run locally)"
-    p4_acvp = "published (pass -AcvpDir <path> to run locally)"
+    p4_tls = "not run (pass -Online)"
     p5_status = "SKIP"; p5_detail = "not run"
-    p5_persist = "n/a"; p5_mcp = "n/a"; p5_rqsp_kb = "n/a"; p5_raw_kb = "n/a"; p5_ch_snap = "n/a"
+    p5_persist = "n/a"; p5_mcp = "n/a"; p5_rqsp = "n/a"; p5_rqsp_kb = "n/a"; p5_raw_kb = "n/a"; p5_ch_snap = "n/a"
     p6_status = "SKIP"; p6_detail = "not run"
     p6_rq_micro = "n/a"; p6_ch_micro = "n/a"
-    p6_wpt_note = "reproducible command printed"; p6_t262_note = "reproducible command printed"
+    summary = ""; failed = 0
+}
+
+function Update-Summary {
+    $counts = @{ PASS = 0; WARN = 0; SKIP = 0; FAIL = 0 }
+    foreach ($s in @($State.p1_status, $State.p2_status, $State.p3_status, $State.p4_status, $State.p5_status, $State.p6_status)) {
+        if ($counts.ContainsKey($s) -and $s -ne "FAIL") { $counts[$s]++ } else { $counts["FAIL"]++ }
+    }
+    $State.failed = $counts["FAIL"]
+    $State.summary = "$($counts['PASS']) PASS, $($counts['WARN']) WARN, $($counts['SKIP']) SKIP, $($counts['FAIL']) FAIL (6 proofs)"
 }
 
 function Write-Reports {
+    Update-Summary
     $rqRssCell  = if ($State.rq_procs -ne "n/a") { "$($State.rq_rss_mib) ($($State.rq_procs))" } else { $State.rq_rss_mib }
     $chRssCell  = if ($State.ch_procs -ne "n/a") { "$($State.ch_rss_mib) ($($State.ch_procs))" } else { $State.ch_rss_mib }
     $rqIdleCell = if ($State.rq_idle_ms -ne "n/a") { "$($State.rq_idle_pct)% ($($State.rq_idle_ms) ms)" } else { $State.rq_idle_pct }
@@ -266,6 +306,7 @@ function Write-Reports {
 - **Reach Quantum:** ``$($State.reach_version)``
 - **Reach Binary SHA-256:** ``$($State.reach_sha256)``
 - **Local Chrome Comparison:** ``$($State.chrome_version)`` *(isolated temporary profile only; real Chrome profile never touched)*
+- **Summary:** $($State.summary)
 
 ## Side-by-Side Metrics (``01-perf``, ``02-zero-idle-cpu``, ``05-headless-mcp``, ``06-conformance``)
 
@@ -287,22 +328,19 @@ function Write-Reports {
 | ``01-perf`` Binary, Cold Start & Tree RSS | **$($State.p1_status)** | $($State.p1_detail) |
 | ``02-zero-idle-cpu`` 5-Tab 10s Idle CPU | **$($State.p2_status)** | $($State.p2_detail) |
 | ``03-cookie-vault`` Encrypted ``DVE1`` + Tamper + Lock | **$($State.p3_status)** | magic=``$($State.p3_magic)``, zero-plaintext=``$($State.p3_clean)``, 1-bit-tamper=``$($State.p3_tamper)``, hijack-lock=``$($State.p3_lock)`` ($($State.p3_detail)) |
-| ``04-post-quantum`` PQ TLS + Composite PQ Signatures | **$($State.p4_status)** | TLS=``$($State.p4_tls)``, Composite=``$($State.p4_recipe)`` ($($State.p4_detail)) |
-| ``04-crypto-vectors`` C2SP Wycheproof & NIST ACVP | **INFO** | Wycheproof: $($State.p4_wycheproof) \| NIST ACVP: $($State.p4_acvp) |
-| ``05-headless-mcp`` Restart Persist, ``-32001`` & ``.rqsp`` | **$($State.p5_status)** | persist=``$($State.p5_persist)``, mcp-empty-grants=``$($State.p5_mcp)``, rqsp=``$($State.p5_rqsp_kb) KB`` ($($State.p5_detail)) |
-| ``06-conformance`` Offline Micro-Suite & Upstream Hooks | **$($State.p6_status)** | Reach=``$($State.p6_rq_micro)``, Chrome=``$($State.p6_ch_micro)`` ($($State.p6_detail)) |
+| ``04-post-quantum`` Live PQ TLS 1.3 (``X25519MLKEM768``) | **$($State.p4_status)** | TLS=``$($State.p4_tls)`` ($($State.p4_detail)) |
+| ``05-headless-mcp`` Restart Persist, ``-32001`` & ``.rqsp`` | **$($State.p5_status)** | persist=``$($State.p5_persist)``, mcp-empty-grants=``$($State.p5_mcp)``, rqsp=``$($State.p5_rqsp)`` ($($State.p5_detail)) |
+| ``06-conformance`` Offline Micro-Suite | **$($State.p6_status)** | Reach=``$($State.p6_rq_micro)``, Chrome=``$($State.p6_ch_micro)`` ($($State.p6_detail)) |
 
-## Upstream Conformance & Cryptographic Standards
-
-- **WPT Full Corpus & Visual CSS Reftests:** Published methodology and unfiltered scores in ``docs/benchmarks.md`` ($($State.p6_wpt_note))
-- **ECMAScript Test262 (ES2024/2025):** Run it yourself against an upstream Test262 checkout with ``-Test262Dir``; no published score in this alpha ($($State.p6_t262_note))
-- **C2SP/Google Project Wycheproof & NIST ACVP:** Continuously verified against upstream Wycheproof (``Ed25519``, ``XChaCha20-Poly1305``, ``HKDF-SHA-256``, ``HMAC-SHA-256``) and NIST ACVP (FIPS 203 ``ML-KEM-768``, FIPS 205 ``SLH-DSA-SHA2-128s``) vectors.
+PASS, WARN and SKIP do not fail a run; any FAIL makes ``verify.ps1`` exit with status 1. SKIP means the proof did not run.
 "@
     Set-Content -Path $Out -Value $md -Encoding UTF8
 
     $jsonObj = [ordered]@{
-        schema = "reach-quantum-verify/v1"
+        schema = "reach-quantum-verify/v2"
         generated_utc = $UtcNow
+        summary = $State.summary
+        failed = $State.failed
         host = [ordered]@{ os = "Windows"; arch = $Arch; release = $OsInfo; cpu = $CpuModel; ram = $RamGb }
         reach_quantum = [ordered]@{ bin = $ReachBin; version = $State.reach_version; sha256 = $State.reach_sha256 }
         chrome = [ordered]@{ compared = $State.chrome_compared; bin = $ChromeBin; version = $State.chrome_version }
@@ -325,12 +363,12 @@ function Write-Reports {
             }
             "04_post_quantum" = [ordered]@{
                 status = $State.p4_status; detail = $State.p4_detail
-                tls_pq = $State.p4_tls; composite_recipe = $State.p4_recipe
-                wycheproof = $State.p4_wycheproof; acvp = $State.p4_acvp
+                tls_pq = $State.p4_tls
             }
             "05_headless_mcp" = [ordered]@{
                 status = $State.p5_status; detail = $State.p5_detail
                 restart_persistence = $State.p5_persist; mcp_empty_grants_denied = $State.p5_mcp
+                rqsp_snapshot = $State.p5_rqsp
                 rqsp_kb = $State.p5_rqsp_kb; raw_html_kb = $State.p5_raw_kb; chrome_snapshot_kb = $State.p5_ch_snap
             }
             "06_conformance" = [ordered]@{
@@ -357,25 +395,24 @@ try {
         foreach ($f in $required) {
             if (-not (Test-Path $f)) { throw "Missing required pack file: $f" }
         }
+        # The self-test checks the pack itself; it runs no proof, so every proof is SKIP, never PASS.
+        $notRun = "not run: -SelfTest checks the pack only"
         $State.reach_version = "self-test (no binary executed)"
-        $State.p1_status = "PASS"; $State.p1_detail = "self-test verified fixtures"
-        $State.p2_status = "PASS"; $State.p2_detail = "self-test verified 5 tab fixtures"
-        $State.p3_status = "PASS"; $State.p3_detail = "self-test verified vault scanner"
-        $State.p4_status = "PASS"; $State.p4_detail = "self-test verified PQ/Wycheproof/ACVP hooks"
-        $State.p5_status = "PASS"; $State.p5_detail = "self-test verified MCP/rqsp hooks"
-        $State.p6_status = "PASS"; $State.p6_detail = "self-test verified 25-test micro-suite fixture"
+        foreach ($n in 1..6) { $State["p${n}_status"] = "SKIP"; $State["p${n}_detail"] = $notRun }
+        $State.p4_tls = "not run"
         Write-Reports
-        Write-Host "SELF_TEST_OK: md=$Out json=$Json"
-        exit 0
+        Write-Host "SELF_TEST_OK: proofs-run=0 md=$Out json=$Json"
+        exit 0   # the finally block below still runs
     }
 
     $ReachBin = Find-ReachBin -Explicit $ReachBin
     if (-not $ReachBin) {
-        throw "Could not locate reach-quantum.exe. Pass -ReachBin <path> (or -SelfTest)."
+        Write-Host "error: could not locate an executable reach-quantum.exe. Pass -ReachBin <path> (or -SelfTest)."
+        exit 2   # the finally block below still runs
     }
     $verRes = Invoke-SyncExe -FilePath $ReachBin -Arguments @("--version")
     $State.reach_version = ($verRes.StdOut -split "\r?\n" | Where-Object { $_ } | Select-Object -First 1)
-    if (-not $State.reach_version) { $State.reach_version = "reach-quantum" }
+    if (-not $State.reach_version) { $State.reach_version = "unknown (--version printed nothing)" }
     $State.reach_sha256 = Get-FileSha256 -PathStr $ReachBin
 
     # Chrome detection & interactive prompt
@@ -413,22 +450,26 @@ try {
     Write-Host "[01-perf] Measuring binary size, cold start, and total process-tree RSS..."
     $State.rq_bin_mb = "{0:N1}" -f ((Get-Item $ReachBin).Length / 1MB)
     $p1Data = Join-Path $WorkDir "p1-data"
-    $env:DOS_PAGES_DATA_DIR = $p1Data
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $rqProc = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", "perf01") -PassThru -WindowStyle Hidden
-    $SpawnedPids.Add($rqProc.Id)
-    [void](Wait-DaemonReady -DataDir $p1Data -Profile "perf01")
-    [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "perf01", "open", $RqBenchUrl))
-    $sw.Stop()
-    $State.rq_cold_ms = [string]$sw.ElapsedMilliseconds
-    Start-Sleep -Milliseconds 500
-    $rss = Get-TreeRssMiB -RootPid $rqProc.Id
-    $State.rq_rss_mib = [string]$rss.MiB
-    $State.rq_procs = [string]$rss.Procs
-    [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "perf01", "session", "close"))
-    Stop-ProcessTree -RootPid $rqProc.Id
-    $State.p1_status = "PASS"
-    $State.p1_detail = "Reach=$($State.rq_bin_mb) MB, cold=$($State.rq_cold_ms) ms, RSS=$($State.rq_rss_mib) MiB ($($State.rq_procs) proc)"
+    $d1 = Start-ReachDaemon -DataDir $p1Data -ProfileName "perf01"
+    $rqProc = $d1.Proc
+    if (-not $d1.Ready) {
+        Stop-ProcessTree -RootPid $rqProc.Id
+        $State.p1_status = "FAIL"
+        $State.p1_detail = "the headless daemon did not become ready within 5 s"
+    } else {
+        [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "perf01", "open", $RqBenchUrl))
+        $sw.Stop()
+        $State.rq_cold_ms = [string]$sw.ElapsedMilliseconds
+        Start-Sleep -Milliseconds 500
+        $rss = Get-TreeRssMiB -RootPid $rqProc.Id
+        $State.rq_rss_mib = [string]$rss.MiB
+        $State.rq_procs = [string]$rss.Procs
+        [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "perf01", "session", "close"))
+        Stop-ProcessTree -RootPid $rqProc.Id
+        $State.p1_status = "PASS"
+        $State.p1_detail = "Reach=$($State.rq_bin_mb) MB, cold=$($State.rq_cold_ms) ms, RSS=$($State.rq_rss_mib) MiB ($($State.rq_procs) proc)"
+    }
 
     if ($State.chrome_compared) {
         $chBytes = Get-ChromeFootprintBytes -ExePath $ChromeBin -Version $State.chrome_version
@@ -455,25 +496,29 @@ try {
     # 02-zero-idle-cpu
     Write-Host "[02-zero-idle-cpu] Measuring 10-second idle CPU across 5 local tabs..."
     $p2Data = Join-Path $WorkDir "p2-data"
-    $env:DOS_PAGES_DATA_DIR = $p2Data
-    $rq2 = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", "idle02") -PassThru -WindowStyle Hidden
-    $SpawnedPids.Add($rq2.Id)
-    [void](Wait-DaemonReady -DataDir $p2Data -Profile "idle02")
+    $d2 = Start-ReachDaemon -DataDir $p2Data -ProfileName "idle02"
+    $rq2 = $d2.Proc
     $tabFiles = @("bench-dashboard.html", "tab-article.html", "tab-table.html", "tab-forms.html", "tab-grid.html")
     $tabUrls = $tabFiles | ForEach-Object { To-FileUrl (Join-Path $FixturesDir $_) }
     $rqTabUrls = $tabFiles | ForEach-Object { To-ReachFileUrl (Join-Path $FixturesDir $_) }
-    foreach ($u in $rqTabUrls) { [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "idle02", "open", $u)) }
-    Start-Sleep -Seconds 1
-    $c0 = Get-TreeCpuMs -RootPid $rq2.Id
-    Start-Sleep -Seconds 10
-    $c1 = Get-TreeCpuMs -RootPid $rq2.Id
-    $delta = [math]::Max(0, $c1 - $c0)
-    $State.rq_idle_ms = [string]$delta
-    $State.rq_idle_pct = "{0:N1}" -f ($delta / 100.0)
-    [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "idle02", "session", "close"))
-    Stop-ProcessTree -RootPid $rq2.Id
-    $State.p2_status = if ($delta -le 50) { "PASS" } else { "WARN" }
-    $State.p2_detail = "Reach 10s idle=$($State.rq_idle_pct)% ($delta ms CPU over 10s)"
+    if (-not $d2.Ready) {
+        Stop-ProcessTree -RootPid $rq2.Id
+        $State.p2_status = "FAIL"
+        $State.p2_detail = "the headless daemon did not become ready within 5 s"
+    } else {
+        foreach ($u in $rqTabUrls) { [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "idle02", "open", $u)) }
+        Start-Sleep -Seconds 1
+        $c0 = Get-TreeCpuMs -RootPid $rq2.Id
+        Start-Sleep -Seconds 10
+        $c1 = Get-TreeCpuMs -RootPid $rq2.Id
+        $delta = [math]::Max(0, $c1 - $c0)
+        $State.rq_idle_ms = [string]$delta
+        $State.rq_idle_pct = "{0:N1}" -f ($delta / 100.0)
+        [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "idle02", "session", "close"))
+        Stop-ProcessTree -RootPid $rq2.Id
+        $State.p2_status = if ($delta -le 50) { "PASS" } else { "WARN" }
+        $State.p2_detail = "Reach 10s idle=$($State.rq_idle_pct)% ($delta ms CPU over 10s)"
+    }
 
     if ($State.chrome_compared) {
         $chIdleProf = Join-Path $WorkDir "chrome-p2"
@@ -494,115 +539,118 @@ try {
     # 03-cookie-vault
     Write-Host "[03-cookie-vault] Testing encrypted cookie vault, 1-bit tamper rejection, and hijack lock..."
     $p3Data = Join-Path $WorkDir "p3-data"
-    $env:DOS_PAGES_DATA_DIR = $p3Data
     $sentinel = "RQ_VAULT_PROOF_9F3A7C1D2E8B"
-    $rq3 = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", "vault03") -PassThru -WindowStyle Hidden
-    $SpawnedPids.Add($rq3.Id)
-    [void](Wait-DaemonReady -DataDir $p3Data -Profile "vault03")
-    [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "vault03", "cookies", "set", "--url", "https://verify.reach.local/", "--name", "rq_verify_sentinel", "--value", $sentinel, "--domain", "verify.reach.local", "--path", "/"))
-    $hijack = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", "vault03") -PassThru -WindowStyle Hidden
-    $SpawnedPids.Add($hijack.Id)
-    Start-Sleep -Milliseconds 600
-    if ($hijack.HasExited) {
-        $State.p3_lock = "PASS (refused)"
+    $d3 = Start-ReachDaemon -DataDir $p3Data -ProfileName "vault03"
+    $rq3 = $d3.Proc
+    if (-not $d3.Ready) {
+        Stop-ProcessTree -RootPid $rq3.Id
+        $State.p3_status = "FAIL"
+        $State.p3_detail = "the headless daemon did not become ready within 5 s"
     } else {
-        Stop-ProcessTree -RootPid $hijack.Id
-        $State.p3_lock = "not-enforced (older alpha binary)"
-    }
-    [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "vault03", "session", "close"))
-    Stop-ProcessTree -RootPid $rq3.Id
-
-    $profDir = Join-Path $p3Data "profiles\vault03"
-    $v2 = Join-Path $profDir "cookies.v2"
-    $v1 = Join-Path $profDir "cookies.v1"
-    if (Test-Path $v2) {
-        $rawBytes = [System.IO.File]::ReadAllBytes($v2)
-        $State.p3_magic = [System.Text.Encoding]::ASCII.GetString($rawBytes, 0, [math]::Min(4, $rawBytes.Length))
-        $leaked = $false
-        Get-ChildItem -Path $profDir -File -ErrorAction SilentlyContinue | ForEach-Object {
-            if (Test-FileContainsAscii -PathStr $_.FullName -Needle $sentinel) { $leaked = $true }
-        }
-        $State.p3_clean = if (-not $leaked) { "PASS (0 bytes)" } else { "FAIL (plaintext detected)" }
-        # 1-bit tamper test on copy
-        $tampData = Join-Path $WorkDir "p3-tamper-data"
-        Copy-Item -Path $p3Data -Destination $tampData -Recurse -Force
-        $tampFile = Join-Path $tampData "profiles\vault03\cookies.v2"
-        $tBytes = [System.IO.File]::ReadAllBytes($tampFile)
-        if ($tBytes.Length -gt 8) {
-            $tBytes[$tBytes.Length - 2] = $tBytes[$tBytes.Length - 2] -bxor 1
-            [System.IO.File]::WriteAllBytes($tampFile, $tBytes)
-            $env:DOS_PAGES_DATA_DIR = $tampData
-            $rqT = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", "vault03") -PassThru -WindowStyle Hidden
-            $SpawnedPids.Add($rqT.Id)
-            [void](Wait-DaemonReady -DataDir $tampData -Profile "vault03" -TimeoutMs 2000)
-            $tampRes = Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "vault03", "cookies", "get", "--url", "https://verify.reach.local/")
-            $tampOut = $tampRes.Combined
-            [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "vault03", "session", "close"))
-            Stop-ProcessTree -RootPid $rqT.Id
-            $State.p3_tamper = if ($tampOut -and $tampOut.Contains($sentinel)) { "FAIL (tampered cookie loaded)" } else { "PASS (AuthenticationFailed)" }
-        }
-        $State.p3_status = if ($State.p3_magic -eq "DVE1" -and $State.p3_clean -eq "PASS (0 bytes)" -and $State.p3_tamper -eq "PASS (AuthenticationFailed)") { "PASS" } else { "FAIL" }
-        $State.p3_detail = "DVE1 XChaCha20-Poly1305 verified on disk"
-    } elseif (Test-Path $v1) {
-        $State.p3_magic = "cookies.v1 (older alpha binary)"
-        $State.p3_clean = "NOTICE (older alpha binary)"
-        $State.p3_tamper = "SKIP (older alpha binary)"
-        $State.p3_status = "NOTICE"
-        $State.p3_detail = "binary uses the older cookies.v1 format; upgrade to the current alpha for the DVE1 encrypted cookie vault"
-    } else {
-        $State.p3_status = "NOTICE"
-        $State.p3_detail = "no cookie vault file written"
-    }
-
-    # 04-post-quantum + Wycheproof & NIST ACVP hooks
-    Write-Host "[04-post-quantum] Running post-quantum TLS & crypto vector checks..."
-    $p4Ok = $true
-    if ($Online) {
-        $probeRes = Invoke-SyncExe -FilePath $ReachBin -Arguments @("--probe-h3", "https://cloudflare.com/")
-        $probe = $probeRes.Combined
-        if ($probe -match "X25519MLKEM768|MLKEM768|ML-KEM-768") {
-            $State.p4_tls = "PASS (X25519MLKEM768)"
+        [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "vault03", "cookies", "set", "--url", "https://verify.reach.local/", "--name", "rq_verify_sentinel", "--value", $sentinel, "--domain", "verify.reach.local", "--path", "/"))
+        $hijack = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", "vault03") -PassThru -WindowStyle Hidden
+        $SpawnedPids.Add($hijack.Id)
+        Start-Sleep -Milliseconds 600
+        if ($hijack.HasExited) {
+            $State.p3_lock = "PASS (refused)"
         } else {
-            $State.p4_tls = "WARN (probe did not report X25519MLKEM768)"
-            $p4Ok = $false
+            Stop-ProcessTree -RootPid $hijack.Id
+            $State.p3_lock = "FAIL (a second daemon was not refused)"
+        }
+        [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "vault03", "session", "close"))
+        Stop-ProcessTree -RootPid $rq3.Id
+
+        $profDir = Join-Path $p3Data "profiles\vault03"
+        $v2 = Join-Path $profDir "cookies.v2"
+        if (Test-Path $v2) {
+            $rawBytes = [System.IO.File]::ReadAllBytes($v2)
+            $State.p3_magic = [System.Text.Encoding]::ASCII.GetString($rawBytes, 0, [math]::Min(4, $rawBytes.Length))
+            $leaked = $false
+            Get-ChildItem -Path $profDir -File -ErrorAction SilentlyContinue | ForEach-Object {
+                if (Test-FileContainsAscii -PathStr $_.FullName -Needle $sentinel) { $leaked = $true }
+            }
+            $State.p3_clean = if (-not $leaked) { "PASS (0 bytes)" } else { "FAIL (plaintext detected)" }
+            # 1-bit tamper test on a copy
+            $tampData = Join-Path $WorkDir "p3-tamper-data"
+            Copy-Item -Path $p3Data -Destination $tampData -Recurse -Force
+            $tampFile = Join-Path $tampData "profiles\vault03\cookies.v2"
+            $tBytes = [System.IO.File]::ReadAllBytes($tampFile)
+            if ($tBytes.Length -gt 8) {
+                $tBytes[$tBytes.Length - 2] = $tBytes[$tBytes.Length - 2] -bxor 1
+                [System.IO.File]::WriteAllBytes($tampFile, $tBytes)
+                $env:REACH_QUANTUM_DATA_DIR = $tampData
+                $rqT = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", "vault03") -PassThru -WindowStyle Hidden
+                $SpawnedPids.Add($rqT.Id)
+                [void](Wait-DaemonReady -DataDir $tampData -ProfileName "vault03" -TimeoutMs 2000)
+                $tampRes = Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "vault03", "cookies", "get", "--url", "https://verify.reach.local/")
+                $tampOut = $tampRes.Combined
+                [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "vault03", "session", "close"))
+                Stop-ProcessTree -RootPid $rqT.Id
+                $State.p3_tamper = if ($tampOut -and $tampOut.Contains($sentinel)) { "FAIL (tampered cookie loaded)" } else { "PASS (AuthenticationFailed)" }
+            } else {
+                $State.p3_tamper = "FAIL (vault file too small)"
+            }
+            $ok = $State.p3_magic -eq "DVE1" -and $State.p3_clean -eq "PASS (0 bytes)" -and $State.p3_tamper -eq "PASS (AuthenticationFailed)" -and $State.p3_lock -eq "PASS (refused)"
+            $State.p3_status = if ($ok) { "PASS" } else { "FAIL" }
+            $State.p3_detail = if ($ok) { "DVE1 XChaCha20-Poly1305 verified on disk" } else { "vault check failed (magic=$($State.p3_magic))" }
+        } else {
+            $State.p3_status = "FAIL"
+            $State.p3_detail = "no encrypted cookie vault (cookies.v2) was written in the profile"
         }
     }
-    if ($WycheproofDir) {
-        $State.p4_wycheproof = "SKIP (binary release; Wycheproof vectors run in CI on source builds)"
+
+    # 04-post-quantum: the live probe runs only with -Online; offline it is SKIP, never PASS.
+    if ($Online) {
+        Write-Host "[04-post-quantum] Probing a live post-quantum TLS 1.3 handshake (X25519MLKEM768)..."
+        $probe = (Invoke-SyncExe -FilePath $ReachBin -Arguments @("--probe-h3", "https://cloudflare.com/")).Combined
+        if ($probe -match "X25519MLKEM768|MLKEM768|ML-KEM-768") {
+            $State.p4_tls = "X25519MLKEM768 (HTTP/3)"
+        } else {
+            $probe = (Invoke-SyncExe -FilePath $ReachBin -Arguments @("--probe-local", "https://cloudflare.com/")).Combined
+            $State.p4_tls = if ($probe -match "X25519MLKEM768|MLKEM768|ML-KEM-768") { "X25519MLKEM768 (TLS over TCP)" } else { "not negotiated" }
+        }
+        if ($State.p4_tls -eq "not negotiated") {
+            $State.p4_status = "FAIL"
+            $State.p4_detail = "the live probe did not report an X25519MLKEM768 key exchange (is the network reachable?)"
+        } else {
+            $State.p4_status = "PASS"
+            $State.p4_detail = "live handshake negotiated $($State.p4_tls)"
+        }
+    } else {
+        Write-Host "[04-post-quantum] Skipped: the live post-quantum TLS probe needs the network (pass -Online)."
+        $State.p4_tls = "not run (offline)"
+        $State.p4_status = "SKIP"
+        $State.p4_detail = "offline run: the live TLS probe did not run; pass -Online to run it"
     }
-    if ($AcvpDir) {
-        $State.p4_acvp = "SKIP (binary release; NIST ACVP vectors run in CI on source builds)"
-    }
-    $State.p4_status = if ($p4Ok) { "PASS" } else { "WARN" }
-    $State.p4_detail = "PQ checks complete"
 
     # 05-headless-mcp
     Write-Host "[05-headless-mcp] Verifying restart persistence, --mcp --empty-grants, and .rqsp snapshot..."
     $p5Data = Join-Path $WorkDir "p5-data"
-    $env:DOS_PAGES_DATA_DIR = $p5Data
-    $rq5a = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", "persist05") -PassThru -WindowStyle Hidden
-    $SpawnedPids.Add($rq5a.Id)
-    [void](Wait-DaemonReady -DataDir $p5Data -Profile "persist05")
-    [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "persist05", "open", $RqBenchUrl))
-    [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "persist05", "storage", "set", "--origin", "https://verify.reach.local", "--key", "persist_key", "--value", "SURVIVED_RESTART_42"))
-    [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "persist05", "session", "close"))
-    Stop-ProcessTree -RootPid $rq5a.Id
+    $d5a = Start-ReachDaemon -DataDir $p5Data -ProfileName "persist05"
+    $rq5a = $d5a.Proc
+    if (-not $d5a.Ready) {
+        Stop-ProcessTree -RootPid $rq5a.Id
+        $State.p5_persist = "FAIL (daemon #1 did not become ready)"
+    } else {
+        [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "persist05", "open", $RqBenchUrl))
+        [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "persist05", "storage", "set", "--origin", "https://verify.reach.local", "--key", "persist_key", "--value", "SURVIVED_RESTART_42"))
+        [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "persist05", "session", "close"))
+        Stop-ProcessTree -RootPid $rq5a.Id
 
-    $rq5b = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", "persist05") -PassThru -WindowStyle Hidden
-    $SpawnedPids.Add($rq5b.Id)
-    [void](Wait-DaemonReady -DataDir $p5Data -Profile "persist05")
-    $stRes = Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "persist05", "storage", "get", "--origin", "https://verify.reach.local", "--key", "persist_key")
-    $stOut = $stRes.Combined
-    [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "persist05", "session", "close"))
-    Stop-ProcessTree -RootPid $rq5b.Id
-    $State.p5_persist = if ($stOut -and $stOut.Contains("SURVIVED_RESTART_42")) { "PASS (PID $($rq5a.Id) -> $($rq5b.Id))" } else { "FAIL" }
+        $rq5b = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", "persist05") -PassThru -WindowStyle Hidden
+        $SpawnedPids.Add($rq5b.Id)
+        [void](Wait-DaemonReady -DataDir $p5Data -ProfileName "persist05")
+        $stOut = (Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "persist05", "storage", "get", "--origin", "https://verify.reach.local", "--key", "persist_key")).Combined
+        [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "persist05", "session", "close"))
+        Stop-ProcessTree -RootPid $rq5b.Id
+        $State.p5_persist = if ($stOut -and $stOut.Contains("SURVIVED_RESTART_42")) { "PASS (PID $($rq5a.Id) -> $($rq5b.Id))" } else { "FAIL" }
+    }
 
     $mcpInput = @(
         '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"verify","version":"1.0"}}}',
         '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"observe","arguments":{}}}'
     ) -join "`n"
-    $mcpRes = Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "persist05", "--mcp", "--mcp-profile", "default", "--empty-grants") -StdInText ($mcpInput + "`n")
-    $mcpOut = $mcpRes.Combined
+    $mcpOut = (Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "persist05", "--mcp", "--mcp-profile", "default", "--empty-grants") -StdInText ($mcpInput + "`n")).Combined
     $State.p5_mcp = if ($mcpOut -match "-32001|DENIED|denied") { "PASS (-32001 DENIED)" } else { "FAIL" }
 
     $rawHtmlPath = Join-Path $FixturesDir "bench-dashboard.html"
@@ -611,26 +659,34 @@ try {
     $rqspSave = Invoke-SyncExe -FilePath $ReachBin -Arguments @("snapshot-file", "save", $rqspOut, "--html", $rawHtmlPath, "--width", "1280", "--height", "800", "--scale", "1", "--json")
     if ($rqspSave.ExitCode -eq 0 -and (Test-Path $rqspOut)) {
         $State.p5_rqsp_kb = "{0:N1}" -f ((Get-Item $rqspOut).Length / 1KB)
-        [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("snapshot-file", "open", $rqspOut, "--json"))
-        $State.p5_detail = "rqsp=$($State.p5_rqsp_kb) KB (verified offline open)"
+        $head = [System.IO.File]::ReadAllBytes($rqspOut)
+        $magic = [System.Text.Encoding]::ASCII.GetString($head, 0, [math]::Min(4, $head.Length))
+        $reopen = Invoke-SyncExe -FilePath $ReachBin -Arguments @("snapshot-file", "open", $rqspOut, "--json")
+        if ($magic -eq "RQSP" -and $reopen.ExitCode -eq 0) {
+            $State.p5_rqsp = "PASS ($($State.p5_rqsp_kb) KB, magic=RQSP, reopened offline)"
+            $State.p5_detail = "rqsp=$($State.p5_rqsp_kb) KB (magic=RQSP, verified offline open)"
+        } else {
+            $State.p5_rqsp = "FAIL (saved, but the offline reopen failed)"
+            $State.p5_detail = "rqsp saved ($($State.p5_rqsp_kb) KB) but offline open failed"
+        }
     } else {
-        $State.p5_rqsp_kb = "n/a (older alpha binary)"
-        $State.p5_detail = "snapshot-file unavailable on this binary"
+        $State.p5_rqsp = "FAIL (snapshot-file save failed)"
+        $State.p5_detail = "snapshot-file save failed"
     }
     if ($State.chrome_compared -and (Test-Path (Join-Path $WorkDir "chrome-p1-dom.html"))) {
         $chDomKb = "{0:N1}" -f ((Get-Item (Join-Path $WorkDir "chrome-p1-dom.html")).Length / 1KB)
         $State.p5_ch_snap = "$chDomKb KB (DOM HTML)"
     }
-    $State.p5_status = if ($State.p5_persist.StartsWith("PASS") -and $State.p5_mcp.StartsWith("PASS")) { "PASS" } else { "FAIL" }
+    $p5Ok = $State.p5_persist.StartsWith("PASS") -and $State.p5_mcp.StartsWith("PASS") -and $State.p5_rqsp.StartsWith("PASS")
+    $State.p5_status = if ($p5Ok) { "PASS" } else { "FAIL" }
 
     # 06-conformance
     Write-Host "[06-conformance] Running 25-test offline micro-suite..."
     $p6Data = Join-Path $WorkDir "p6-data"
-    $env:DOS_PAGES_DATA_DIR = $p6Data
-    $rq6 = Start-Process -FilePath $ReachBin -ArgumentList @("serve", "--headless", "--profile", "conf06") -PassThru -WindowStyle Hidden
-    $SpawnedPids.Add($rq6.Id)
+    $d6 = Start-ReachDaemon -DataDir $p6Data -ProfileName "conf06"
+    $rq6 = $d6.Proc
     $p6Out = ""
-    if (Wait-DaemonReady -DataDir $p6Data -Profile "conf06") {
+    if ($d6.Ready) {
         [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "conf06", "open", $RqSuiteUrl))
         [void](Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "conf06", "wait", "text:RQ_MICRO_SUITE", "--timeout", "5000"))
         $p6Out = (Invoke-SyncExe -FilePath $ReachBin -Arguments @("--profile", "conf06", "console")).Combined
@@ -643,12 +699,17 @@ try {
     }
     if ($p6Out -match "(RQ_MICRO_SUITE [0-9]+/[0-9]+[^`"\r\n\\]*)") {
         $State.p6_rq_micro = $Matches[1]
-        $State.p6_status = if ($Matches[1] -match "25/25 PASS") { "PASS" } else { "WARN" }
-        $State.p6_detail = "offline micro-suite executed"
+        if ($Matches[1] -match "25/25 PASS") {
+            $State.p6_status = "PASS"
+            $State.p6_detail = "25/25 offline HTML/CSS/DOM/ES2024 checks passed"
+        } else {
+            $State.p6_status = "FAIL"
+            $State.p6_detail = "micro-suite did not pass every check"
+        }
     } else {
         $State.p6_rq_micro = "no console output"
-        $State.p6_status = "WARN"
-        $State.p6_detail = "micro-suite did not emit summary"
+        $State.p6_status = "FAIL"
+        $State.p6_detail = "micro-suite did not emit its RQ_MICRO_SUITE summary"
     }
     if ($State.chrome_compared) {
         $chP6Prof = Join-Path $WorkDir "chrome-p6"
@@ -659,8 +720,14 @@ try {
     Write-Reports
     Write-Host ""
     Write-Host "Reports written: Markdown=$Out JSON=$Json"
+    Write-Host ""
+    Write-Host "Summary: $($State.summary)"
+    $ExitCode = if ($State.failed -gt 0) { 1 } else { 0 }
 }
 finally {
+    if ($VerifySetEphemeralKey) { Remove-Item Env:REACH_QUANTUM_VAULT_KEY_HEX -ErrorAction SilentlyContinue }
+    Remove-Item Env:REACH_QUANTUM_DATA_DIR -ErrorAction SilentlyContinue
     foreach ($p in $SpawnedPids) { Stop-ProcessTree -RootPid $p }
     Remove-Item -Path $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
 }
+exit $ExitCode

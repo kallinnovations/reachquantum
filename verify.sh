@@ -2,12 +2,15 @@
 # SPDX-License-Identifier: LicenseRef-KallInnovations-Proprietary
 # Reach Quantum Alpha Self-Verification & Chrome Side-by-Side Benchmark Pack
 # Portable bash (macOS bash 3.2+ and Linux) with zero Python/Node requirement
-# for core proofs. Never reads or modifies any existing user browser profile.
+# for core proofs. Never reads or modifies any existing user browser profile:
+# every Reach Quantum run gets its own throwaway REACH_QUANTUM_DATA_DIR.
+#
+# Exit status: 0 when no proof FAILs (PASS, WARN and SKIP do not fail a run),
+# 1 when any proof FAILs, 2 on a usage error or a missing binary.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 FIXTURES_DIR="${SCRIPT_DIR}/fixtures"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." 2>/dev/null && pwd || echo "")"
 
 # CLI defaults
 REACH_BIN=""
@@ -15,10 +18,6 @@ CHROME_BIN=""
 CHROME_MODE="auto" # auto | yes | no
 ONLINE_MODE=0
 SELF_TEST=0
-WPT_DIR=""
-TEST262_DIR=""
-WYCHEPROOF_DIR=""
-ACVP_DIR=""
 OUT_MD="${PWD}/verify-report.md"
 OUT_JSON="${PWD}/verify-report.json"
 
@@ -34,15 +33,14 @@ Options:
   --vs-chrome              Run fair side-by-side comparison against local Chrome/Chromium
   --no-chrome              Skip local Chrome/Chromium comparison (non-interactive)
   --chrome-bin <path>      Explicit path to Chrome/Chromium binary
-  --online                 Enable optional live post-quantum TLS 1.3 (X25519MLKEM768) probe
-  --wpt-dir <path>         Upstream WPT checkout path (prints/runs reproducible WPT command)
-  --test262-dir <path>     Upstream Test262 checkout path (prints/runs reproducible Test262 command)
-  --wycheproof-dir <path>  Optional C2SP/Google Wycheproof testvectors_v1 path (enterprise source builds)
-  --acvp-dir <path>        Optional NIST ACVP SLH-DSA vector path (enterprise source builds)
+  --online                 Run the live post-quantum TLS 1.3 (X25519MLKEM768) probe;
+                           without it proof 04 is reported as SKIP
   --out <report.md>        Markdown report output path (default: ./verify-report.md)
   --json <report.json>     JSON report output path (default: ./verify-report.json)
-  --self-test              Verify pack structure, fixtures, and report emitter without a binary
+  --self-test              Check the pack's own files and report writer; runs no proof
   -h, --help               Show this help
+
+Exit status: 0 when no proof FAILs, 1 when any proof FAILs, 2 on a usage error.
 EOF
 }
 
@@ -53,10 +51,6 @@ while [ $# -gt 0 ]; do
     --no-chrome) CHROME_MODE="no"; shift ;;
     --chrome-bin) CHROME_BIN="${2:-}"; CHROME_MODE="yes"; shift 2 ;;
     --online) ONLINE_MODE=1; shift ;;
-    --wpt-dir) WPT_DIR="${2:-}"; shift 2 ;;
-    --test262-dir) TEST262_DIR="${2:-}"; shift 2 ;;
-    --wycheproof-dir) WYCHEPROOF_DIR="${2:-}"; shift 2 ;;
-    --acvp-dir) ACVP_DIR="${2:-}"; shift 2 ;;
     --out) OUT_MD="${2:-}"; shift 2 ;;
     --json) OUT_JSON="${2:-}"; shift 2 ;;
     --self-test) SELF_TEST=1; shift ;;
@@ -66,6 +60,12 @@ while [ $# -gt 0 ]; do
 done
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rq-verify.XXXXXX")"
+# Per-run ephemeral 32-byte vault key (0600, wiped on EXIT; never written inside any profile dir).
+# Supplied via the public --vault-key-fd flag so headless SSH and Linux CI without an OS Keychain
+# daemon still exercise full DVE1 XChaCha20-Poly1305 encryption, 1-bit tamper rejection, and
+# restart persistence without relaxing production fail-closed vault security.
+VERIFY_KEY_FILE="${WORK_DIR}/verify-vault.key"
+(umask 077 && dd if=/dev/urandom of="${VERIFY_KEY_FILE}" bs=32 count=1 2>/dev/null)
 SPAWNED_PIDS=""
 ACTIVE_SOCK=""
 ACTIVE_PROFILE=""
@@ -118,7 +118,7 @@ kill_tree() {
 
 cleanup() {
   if [ -n "${REACH_BIN}" ] && [ -n "${ACTIVE_SOCK}" ] && [ -S "${ACTIVE_SOCK}" ]; then
-    DOS_PAGES_DATA_DIR="${WORK_DIR}/data" "${REACH_BIN}" --profile "${ACTIVE_PROFILE:-verify}" --socket "${ACTIVE_SOCK}" session close >/dev/null 2>&1 || true
+    REACH_QUANTUM_DATA_DIR="${WORK_DIR}/data" "${REACH_BIN}" --profile "${ACTIVE_PROFILE:-verify}" --socket "${ACTIVE_SOCK}" session close >/dev/null 2>&1 || true
   fi
   local pid
   for pid in ${SPAWNED_PIDS}; do
@@ -320,13 +320,14 @@ fi
 # Detect Reach Quantum binary
 detect_reach_bin() {
   if [ -n "${REACH_BIN}" ]; then
-    return 0
+    [ -f "${REACH_BIN}" ] && [ -x "${REACH_BIN}" ] && return 0
+    echo "error: --reach-bin '${REACH_BIN}' is not an executable file." >&2
+    return 1
   fi
   local cand
   for cand in \
     "${SCRIPT_DIR}/reach-quantum" \
     "${PWD}/reach-quantum" \
-    "${REPO_ROOT}/target/release/reach-quantum" \
     "$(command -v reach-quantum 2>/dev/null || true)"; do
     if [ -n "${cand}" ] && [ -x "${cand}" ]; then
       REACH_BIN="${cand}"
@@ -377,19 +378,33 @@ P3_STATUS="SKIP"; P3_DETAIL="not run"
 P3_VAULT_MAGIC="n/a"; P3_PLAINTEXT_CLEAN="n/a"; P3_TAMPER_REJECT="n/a"; P3_LOCK_REJECT="n/a"
 
 P4_STATUS="SKIP"; P4_DETAIL="not run"
-P4_TLS_PQ="skipped (pass --online)"; P4_RECIPE_PQ="n/a"
-P4_WYCHEPROOF="published (pass --wycheproof-dir <path> to run locally)"
-P4_ACVP="published (pass --acvp-dir <path> to run locally)"
+P4_TLS_PQ="not run (pass --online)"
 
 P5_STATUS="SKIP"; P5_DETAIL="not run"
-P5_PERSIST="n/a"; P5_MCP_DENY="n/a"; P5_RQSP_KB="n/a"; P5_RAW_KB="n/a"; P5_CHROME_SNAP_KB="n/a"
+P5_PERSIST="n/a"; P5_MCP_DENY="n/a"; P5_RQSP="n/a"; P5_RQSP_KB="n/a"; P5_RAW_KB="n/a"; P5_CHROME_SNAP_KB="n/a"
 
 P6_STATUS="SKIP"; P6_DETAIL="not run"
 P6_RQ_MICRO="n/a"; P6_CH_MICRO="n/a"
-P6_WPT_NOTE="reproducible command printed"
-P6_T262_NOTE="reproducible command printed"
+
+# Counts of each proof status, and the one-line summary the run ends with.
+SUMMARY=""
+N_FAIL=0
+summarize() {
+  local n_pass=0 n_warn=0 n_skip=0 s
+  N_FAIL=0
+  for s in "${P1_STATUS}" "${P2_STATUS}" "${P3_STATUS}" "${P4_STATUS}" "${P5_STATUS}" "${P6_STATUS}"; do
+    case "${s}" in
+      PASS) n_pass=$(( n_pass + 1 )) ;;
+      WARN) n_warn=$(( n_warn + 1 )) ;;
+      SKIP) n_skip=$(( n_skip + 1 )) ;;
+      *) N_FAIL=$(( N_FAIL + 1 )) ;;
+    esac
+  done
+  SUMMARY="${n_pass} PASS, ${n_warn} WARN, ${n_skip} SKIP, ${N_FAIL} FAIL (6 proofs)"
+}
 
 emit_reports() {
+  summarize
   mkdir -p "$(dirname "${OUT_MD}")" "$(dirname "${OUT_JSON}")"
   local rq_rss_cell ch_rss_cell rq_idle_cell ch_idle_cell
   rq_rss_cell="${RQ_RSS_MIB}"; [ "${RQ_PROCS}" != "n/a" ] && rq_rss_cell="${RQ_RSS_MIB} (${RQ_PROCS})"
@@ -404,6 +419,7 @@ emit_reports() {
 - **Reach Quantum:** \`${REACH_VERSION}\`
 - **Reach Binary SHA-256:** \`${REACH_SHA256}\`
 - **Local Chrome Comparison:** \`${CHROME_VERSION}\` *(isolated temporary profile only; real Chrome profile never touched)*
+- **Summary:** ${SUMMARY}
 
 ## Side-by-Side Metrics (\`01-perf\`, \`02-zero-idle-cpu\`, \`05-headless-mcp\`, \`06-conformance\`)
 
@@ -425,22 +441,19 @@ emit_reports() {
 | \`01-perf\` Binary, Cold Start & Tree RSS | **${P1_STATUS}** | ${P1_DETAIL} |
 | \`02-zero-idle-cpu\` 5-Tab 10s Idle CPU | **${P2_STATUS}** | ${P2_DETAIL} |
 | \`03-cookie-vault\` Encrypted \`DVE1\` + Tamper + Lock | **${P3_STATUS}** | magic=\`${P3_VAULT_MAGIC}\`, zero-plaintext=\`${P3_PLAINTEXT_CLEAN}\`, 1-bit-tamper=\`${P3_TAMPER_REJECT}\`, hijack-lock=\`${P3_LOCK_REJECT}\` (${P3_DETAIL}) |
-| \`04-post-quantum\` PQ TLS + Composite PQ Signatures | **${P4_STATUS}** | TLS=\`${P4_TLS_PQ}\`, Composite=\`${P4_RECIPE_PQ}\` (${P4_DETAIL}) |
-| \`04-crypto-vectors\` C2SP Wycheproof & NIST ACVP | **INFO** | Wycheproof: ${P4_WYCHEPROOF} \| NIST ACVP: ${P4_ACVP} |
-| \`05-headless-mcp\` Restart Persist, \`-32001\` & \`.rqsp\` | **${P5_STATUS}** | persist=\`${P5_PERSIST}\`, mcp-empty-grants=\`${P5_MCP_DENY}\`, rqsp=\`${P5_RQSP_KB} KB\` (${P5_DETAIL}) |
-| \`06-conformance\` Offline Micro-Suite & Upstream Hooks | **${P6_STATUS}** | Reach=\`${P6_RQ_MICRO}\`, Chrome=\`${P6_CH_MICRO}\` (${P6_DETAIL}) |
+| \`04-post-quantum\` Live PQ TLS 1.3 (\`X25519MLKEM768\`) | **${P4_STATUS}** | TLS=\`${P4_TLS_PQ}\` (${P4_DETAIL}) |
+| \`05-headless-mcp\` Restart Persist, \`-32001\` & \`.rqsp\` | **${P5_STATUS}** | persist=\`${P5_PERSIST}\`, mcp-empty-grants=\`${P5_MCP_DENY}\`, rqsp=\`${P5_RQSP}\` (${P5_DETAIL}) |
+| \`06-conformance\` Offline Micro-Suite | **${P6_STATUS}** | Reach=\`${P6_RQ_MICRO}\`, Chrome=\`${P6_CH_MICRO}\` (${P6_DETAIL}) |
 
-## Upstream Conformance & Cryptographic Standards
-
-- **WPT Full Corpus & Visual CSS Reftests:** Published methodology and unfiltered scores in \`docs/benchmarks.md\` (${P6_WPT_NOTE})
-- **ECMAScript Test262 (ES2024/2025):** Run it yourself against an upstream Test262 checkout with \`--test262-dir\`; no published score in this alpha (${P6_T262_NOTE})
-- **C2SP/Google Project Wycheproof & NIST ACVP:** Continuously verified against upstream Wycheproof (\`Ed25519\`, \`XChaCha20-Poly1305\`, \`HKDF-SHA-256\`, \`HMAC-SHA-256\`) and NIST ACVP (FIPS 203 \`ML-KEM-768\`, FIPS 205 \`SLH-DSA-SHA2-128s\`) vectors.
+PASS, WARN and SKIP do not fail a run; any FAIL makes \`verify.sh\` exit with status 1. SKIP means the proof did not run.
 EOF
 
   cat > "${OUT_JSON}" <<EOF
 {
-  "schema": "reach-quantum-verify/v1",
+  "schema": "reach-quantum-verify/v2",
   "generated_utc": "$(json_escape "${UTC_NOW}")",
+  "summary": "$(json_escape "${SUMMARY}")",
+  "failed": ${N_FAIL},
   "host": {
     "os": "$(json_escape "${OS_NAME}")",
     "arch": "$(json_escape "${OS_ARCH}")",
@@ -488,16 +501,14 @@ EOF
     "04_post_quantum": {
       "status": "$(json_escape "${P4_STATUS}")",
       "detail": "$(json_escape "${P4_DETAIL}")",
-      "tls_pq": "$(json_escape "${P4_TLS_PQ}")",
-      "composite_recipe": "$(json_escape "${P4_RECIPE_PQ}")",
-      "wycheproof": "$(json_escape "${P4_WYCHEPROOF}")",
-      "acvp": "$(json_escape "${P4_ACVP}")"
+      "tls_pq": "$(json_escape "${P4_TLS_PQ}")"
     },
     "05_headless_mcp": {
       "status": "$(json_escape "${P5_STATUS}")",
       "detail": "$(json_escape "${P5_DETAIL}")",
       "restart_persistence": "$(json_escape "${P5_PERSIST}")",
       "mcp_empty_grants_denied": "$(json_escape "${P5_MCP_DENY}")",
+      "rqsp_snapshot": "$(json_escape "${P5_RQSP}")",
       "rqsp_kb": "$(json_escape "${P5_RQSP_KB}")",
       "raw_html_kb": "$(json_escape "${P5_RAW_KB}")",
       "chrome_snapshot_kb": "$(json_escape "${P5_CHROME_SNAP_KB}")"
@@ -539,24 +550,28 @@ if [ "${SELF_TEST}" -eq 1 ]; then
   for sh_file in "${SCRIPT_DIR}/verify.sh" "${SCRIPT_DIR}/examples/"*.sh; do
     bash -n "${sh_file}"
   done
+  # The self-test checks the pack itself (fixtures present, scripts parse, reports write); it runs no proof, so every proof
+  # is reported as SKIP, never PASS.
   REACH_VERSION="self-test (no binary executed)"
-  P1_STATUS="PASS"; P1_DETAIL="self-test verified fixtures and script syntax"
-  P2_STATUS="PASS"; P2_DETAIL="self-test verified 5 tab fixtures present"
-  P3_STATUS="PASS"; P3_DETAIL="self-test verified POSIX binary-safe scanner"
-  P4_STATUS="PASS"; P4_DETAIL="self-test verified PQ + Wycheproof/ACVP hooks"
-  P5_STATUS="PASS"; P5_DETAIL="self-test verified MCP/rqsp hooks"
-  P6_STATUS="PASS"; P6_DETAIL="self-test verified 25-test micro-suite fixture"
+  NOT_RUN="not run: --self-test checks the pack only"
+  P1_STATUS="SKIP"; P1_DETAIL="${NOT_RUN}"
+  P2_STATUS="SKIP"; P2_DETAIL="${NOT_RUN}"
+  P3_STATUS="SKIP"; P3_DETAIL="${NOT_RUN}"
+  P4_STATUS="SKIP"; P4_DETAIL="${NOT_RUN}"; P4_TLS_PQ="not run"
+  P5_STATUS="SKIP"; P5_DETAIL="${NOT_RUN}"
+  P6_STATUS="SKIP"; P6_DETAIL="${NOT_RUN}"
   emit_reports
-  echo "SELF_TEST_OK: fixtures=6 examples=4 md=${OUT_MD} json=${OUT_JSON}"
+  echo "SELF_TEST_OK: fixtures=6 examples=4 scripts-parse=ok proofs-run=0 md=${OUT_MD} json=${OUT_JSON}"
   exit 0
 fi
 
 # Locate Reach Quantum binary
 if ! detect_reach_bin; then
-  echo "error: could not locate 'reach-quantum' binary. Pass --reach-bin <path> (or --self-test)." >&2
+  echo "error: could not locate an executable 'reach-quantum' binary. Pass --reach-bin <path> (or --self-test)." >&2
   exit 2
 fi
-REACH_VERSION="$("${REACH_BIN}" --version 2>/dev/null | head -n 1 || echo "reach-quantum")"
+REACH_VERSION="$("${REACH_BIN}" --version 2>/dev/null | head -n 1 || true)"
+[ -n "${REACH_VERSION}" ] || REACH_VERSION="unknown (--version printed nothing)"
 REACH_SHA256="$(sha256_file "${REACH_BIN}")"
 
 # Chrome detection & polite interactive prompt
@@ -607,7 +622,7 @@ ACTIVE_SOCK="${P1_SOCK}"
 ACTIVE_PROFILE="perf01"
 
 t0="$(now_ms)"
-DOS_PAGES_DATA_DIR="${P1_DATA}" "${REACH_BIN}" serve --headless --profile perf01 --socket "${P1_SOCK}" >"${WORK_DIR}/p1-daemon.log" 2>&1 &
+REACH_QUANTUM_DATA_DIR="${P1_DATA}" "${REACH_BIN}" --vault-key-fd 3 serve --headless --profile perf01 --socket "${P1_SOCK}" 3<"${VERIFY_KEY_FILE}" >"${WORK_DIR}/p1-daemon.log" 2>&1 &
 RQ_PID=$!
 SPAWNED_PIDS="${SPAWNED_PIDS} ${RQ_PID}"
 
@@ -617,33 +632,36 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   sleep 0.1 2>/dev/null || sleep 1
 done
 
+if [ "${ready}" -eq 1 ] && [ ! -d "${P1_DATA}" ]; then
+  # A build that ignores REACH_QUANTUM_DATA_DIR would put every later proof's profile in the user's own data folder: stop here.
+  kill_tree "${RQ_PID}"
+  ACTIVE_SOCK=""
+  P1_STATUS="FAIL"
+  P1_DETAIL="the binary ignored REACH_QUANTUM_DATA_DIR (it needs a build that honours it); no further proof was run"
+  echo "  -> ${P1_STATUS}: ${P1_DETAIL}"
+  emit_reports
+  echo "Summary: ${SUMMARY}"
+  exit 1
+fi
+
 if [ "${ready}" -eq 1 ]; then
-  DOS_PAGES_DATA_DIR="${P1_DATA}" "${REACH_BIN}" --profile perf01 --socket "${P1_SOCK}" open "${BENCH_URL}" >/dev/null 2>&1 || true
+  REACH_QUANTUM_DATA_DIR="${P1_DATA}" "${REACH_BIN}" --profile perf01 --socket "${P1_SOCK}" open "${BENCH_URL}" >/dev/null 2>&1 || true
   t1="$(now_ms)"
   RQ_COLD_MS="$(( t1 - t0 ))"
   sleep 0.5 2>/dev/null || sleep 1
   RQ_RSS_KIB="$(tree_rss_kib "${RQ_PID}")"
   RQ_RSS_MIB="$(kib_to_mib "${RQ_RSS_KIB}")"
   RQ_PROCS="$(tree_proc_count "${RQ_PID}")"
-  DOS_PAGES_DATA_DIR="${P1_DATA}" "${REACH_BIN}" --profile perf01 --socket "${P1_SOCK}" session close >/dev/null 2>&1 || true
+  REACH_QUANTUM_DATA_DIR="${P1_DATA}" "${REACH_BIN}" --profile perf01 --socket "${P1_SOCK}" session close >/dev/null 2>&1 || true
   kill_tree "${RQ_PID}"
   ACTIVE_SOCK=""
   P1_STATUS="PASS"
   P1_DETAIL="Reach=${RQ_BIN_MB} MB, cold=${RQ_COLD_MS} ms, RSS=${RQ_RSS_MIB} MiB (${RQ_PROCS} proc)"
 else
-  # Fallback to one-shot --screenshot cold start if binary predates headless daemon
   kill_tree "${RQ_PID}"
   ACTIVE_SOCK=""
-  t0="$(now_ms)"
-  if DOS_PAGES_DATA_DIR="${P1_DATA}" "${REACH_BIN}" --screenshot "${WORK_DIR}/p1-shot.png" --scale 1 --width 1280 --height 800 "${BENCH_URL}" >/dev/null 2>&1; then
-    t1="$(now_ms)"
-    RQ_COLD_MS="$(( t1 - t0 ))"
-    P1_STATUS="PASS"
-    P1_DETAIL="Reach=${RQ_BIN_MB} MB, one-shot cold=${RQ_COLD_MS} ms (daemon socket unavailable)"
-  else
-    P1_STATUS="FAIL"
-    P1_DETAIL="headless daemon and one-shot screenshot failed to start"
-  fi
+  P1_STATUS="FAIL"
+  P1_DETAIL="the headless daemon did not open its socket within 2 s: $(tail -n 1 "${WORK_DIR}/p1-daemon.log" 2>/dev/null | tr -d '`|' | cut -c1-160)"
 fi
 
 if [ "${CHROME_ENABLED}" -eq 1 ]; then
@@ -702,7 +720,7 @@ P2_SOCK="${WORK_DIR}/p2.sock"
 ACTIVE_SOCK="${P2_SOCK}"
 ACTIVE_PROFILE="idle02"
 
-DOS_PAGES_DATA_DIR="${P2_DATA}" "${REACH_BIN}" serve --headless --profile idle02 --socket "${P2_SOCK}" >"${WORK_DIR}/p2-daemon.log" 2>&1 &
+REACH_QUANTUM_DATA_DIR="${P2_DATA}" "${REACH_BIN}" --vault-key-fd 3 serve --headless --profile idle02 --socket "${P2_SOCK}" 3<"${VERIFY_KEY_FILE}" >"${WORK_DIR}/p2-daemon.log" 2>&1 &
 RQ2_PID=$!
 SPAWNED_PIDS="${SPAWNED_PIDS} ${RQ2_PID}"
 
@@ -714,7 +732,7 @@ done
 
 if [ "${ready}" -eq 1 ]; then
   for tab in bench-dashboard.html tab-article.html tab-table.html tab-forms.html tab-grid.html; do
-    DOS_PAGES_DATA_DIR="${P2_DATA}" "${REACH_BIN}" --profile idle02 --socket "${P2_SOCK}" open "file://${FIXTURES_DIR}/${tab}" >/dev/null 2>&1 || true
+    REACH_QUANTUM_DATA_DIR="${P2_DATA}" "${REACH_BIN}" --profile idle02 --socket "${P2_SOCK}" open "file://${FIXTURES_DIR}/${tab}" >/dev/null 2>&1 || true
   done
   sleep 1
   cpu_before="$(tree_cpu_ms "${RQ2_PID}")"
@@ -724,7 +742,7 @@ if [ "${ready}" -eq 1 ]; then
   [ "${RQ_IDLE_CPU_MS}" -lt 0 ] && RQ_IDLE_CPU_MS=0
   # Over 10,000 ms wall clock: pct_tenths = delta_ms / 10
   RQ_IDLE_CPU_PCT="$(fmt_tenths "$(( RQ_IDLE_CPU_MS / 10 ))")"
-  DOS_PAGES_DATA_DIR="${P2_DATA}" "${REACH_BIN}" --profile idle02 --socket "${P2_SOCK}" session close >/dev/null 2>&1 || true
+  REACH_QUANTUM_DATA_DIR="${P2_DATA}" "${REACH_BIN}" --profile idle02 --socket "${P2_SOCK}" session close >/dev/null 2>&1 || true
   kill_tree "${RQ2_PID}"
   ACTIVE_SOCK=""
   if [ "${RQ_IDLE_CPU_MS}" -le 50 ]; then
@@ -736,8 +754,8 @@ if [ "${ready}" -eq 1 ]; then
 else
   kill_tree "${RQ2_PID}"
   ACTIVE_SOCK=""
-  P2_STATUS="SKIP"
-  P2_DETAIL="headless daemon socket unavailable (older alpha binary?)"
+  P2_STATUS="FAIL"
+  P2_DETAIL="the headless daemon did not open its socket within 2 s"
 fi
 
 if [ "${CHROME_ENABLED}" -eq 1 ]; then
@@ -776,7 +794,7 @@ SENTINEL_VAL="RQ_VAULT_PROOF_9F3A7C1D2E8B"
 ACTIVE_SOCK="${P3_SOCK}"
 ACTIVE_PROFILE="vault03"
 
-DOS_PAGES_DATA_DIR="${P3_DATA}" "${REACH_BIN}" serve --headless --profile vault03 --socket "${P3_SOCK}" >"${WORK_DIR}/p3-daemon.log" 2>&1 &
+REACH_QUANTUM_DATA_DIR="${P3_DATA}" "${REACH_BIN}" --vault-key-fd 3 serve --headless --profile vault03 --socket "${P3_SOCK}" 3<"${VERIFY_KEY_FILE}" >"${WORK_DIR}/p3-daemon.log" 2>&1 &
 RQ3_PID=$!
 SPAWNED_PIDS="${SPAWNED_PIDS} ${RQ3_PID}"
 
@@ -787,17 +805,17 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 done
 
 if [ "${ready}" -eq 1 ]; then
-  DOS_PAGES_DATA_DIR="${P3_DATA}" "${REACH_BIN}" --profile vault03 --socket "${P3_SOCK}" \
+  REACH_QUANTUM_DATA_DIR="${P3_DATA}" "${REACH_BIN}" --profile vault03 --socket "${P3_SOCK}" \
     cookies set --url "https://verify.reach.local/" --name "${SENTINEL_NAME}" --value "${SENTINEL_VAL}" --domain "verify.reach.local" --path "/" >/dev/null 2>&1 || true
 
   # Concurrent headless hijack refusal while daemon #1 holds the profile lock
-  if DOS_PAGES_DATA_DIR="${P3_DATA}" "${REACH_BIN}" serve --headless --profile vault03 --socket "${WORK_DIR}/p3-hijack.sock" >"${WORK_DIR}/p3-hijack.log" 2>&1 & then
+  if REACH_QUANTUM_DATA_DIR="${P3_DATA}" "${REACH_BIN}" --vault-key-fd 3 serve --headless --profile vault03 --socket "${WORK_DIR}/p3-hijack.sock" 3<"${VERIFY_KEY_FILE}" >"${WORK_DIR}/p3-hijack.log" 2>&1 & then
     HIJACK_PID=$!
     SPAWNED_PIDS="${SPAWNED_PIDS} ${HIJACK_PID}"
     sleep 0.6 2>/dev/null || sleep 1
     if kill -0 "${HIJACK_PID}" >/dev/null 2>&1; then
       kill_tree "${HIJACK_PID}"
-      P3_LOCK_REJECT="not-enforced (older alpha binary)"
+      P3_LOCK_REJECT="FAIL (a second daemon was not refused)"
     else
       P3_LOCK_REJECT="PASS (refused)"
     fi
@@ -806,7 +824,7 @@ if [ "${ready}" -eq 1 ]; then
   fi
 
   # Close daemon #1 to flush cookies to disk
-  DOS_PAGES_DATA_DIR="${P3_DATA}" "${REACH_BIN}" --profile vault03 --socket "${P3_SOCK}" session close >/dev/null 2>&1 || true
+  REACH_QUANTUM_DATA_DIR="${P3_DATA}" "${REACH_BIN}" --profile vault03 --socket "${P3_SOCK}" session close >/dev/null 2>&1 || true
   kill_tree "${RQ3_PID}"
   ACTIVE_SOCK=""
 
@@ -838,14 +856,14 @@ if [ "${ready}" -eq 1 ]; then
       NEW_OCT="$(printf '%03o' "${NEW_DEC}")"
       printf "\\${NEW_OCT}" | dd of="${TAMP_FILE}" bs=1 seek="${FLIP_OFF}" count=1 conv=notrunc 2>/dev/null || true
       TAMP_SOCK="${WORK_DIR}/p3-tamper.sock"
-      DOS_PAGES_DATA_DIR="${TAMP_DATA}" "${REACH_BIN}" serve --headless --profile vault03 --socket "${TAMP_SOCK}" >"${WORK_DIR}/p3-tamper.log" 2>&1 &
+      REACH_QUANTUM_DATA_DIR="${TAMP_DATA}" "${REACH_BIN}" --vault-key-fd 3 serve --headless --profile vault03 --socket "${TAMP_SOCK}" 3<"${VERIFY_KEY_FILE}" >"${WORK_DIR}/p3-tamper.log" 2>&1 &
       TAMP_PID=$!
       SPAWNED_PIDS="${SPAWNED_PIDS} ${TAMP_PID}"
       sleep 0.6 2>/dev/null || sleep 1
       tamp_out=""
       if [ -S "${TAMP_SOCK}" ]; then
-        tamp_out="$(DOS_PAGES_DATA_DIR="${TAMP_DATA}" "${REACH_BIN}" --profile vault03 --socket "${TAMP_SOCK}" cookies get --url "https://verify.reach.local/" 2>&1 || true)"
-        DOS_PAGES_DATA_DIR="${TAMP_DATA}" "${REACH_BIN}" --profile vault03 --socket "${TAMP_SOCK}" session close >/dev/null 2>&1 || true
+        tamp_out="$(REACH_QUANTUM_DATA_DIR="${TAMP_DATA}" "${REACH_BIN}" --profile vault03 --socket "${TAMP_SOCK}" cookies get --url "https://verify.reach.local/" 2>&1 || true)"
+        REACH_QUANTUM_DATA_DIR="${TAMP_DATA}" "${REACH_BIN}" --profile vault03 --socket "${TAMP_SOCK}" session close >/dev/null 2>&1 || true
       fi
       kill_tree "${TAMP_PID}"
       case "${tamp_out}" in
@@ -856,72 +874,56 @@ if [ "${ready}" -eq 1 ]; then
       P3_TAMPER_REJECT="FAIL (vault file too small)"
     fi
 
-    if [ "${P3_VAULT_MAGIC}" = "DVE1" ] && [ "${P3_PLAINTEXT_CLEAN}" = "PASS (0 bytes)" ] && [ "${P3_TAMPER_REJECT}" = "PASS (AuthenticationFailed)" ]; then
+    if [ "${P3_VAULT_MAGIC}" = "DVE1" ] && [ "${P3_PLAINTEXT_CLEAN}" = "PASS (0 bytes)" ] && [ "${P3_TAMPER_REJECT}" = "PASS (AuthenticationFailed)" ] \
+       && [ "${P3_LOCK_REJECT}" = "PASS (refused)" ]; then
       P3_STATUS="PASS"
       P3_DETAIL="DVE1 XChaCha20-Poly1305 verified on disk"
     else
       P3_STATUS="FAIL"
       P3_DETAIL="vault check failed (magic=${P3_VAULT_MAGIC})"
     fi
-  elif [ -f "${PROF_DIR}/cookies.v1" ]; then
-    P3_VAULT_MAGIC="cookies.v1 (older alpha binary)"
-    P3_PLAINTEXT_CLEAN="NOTICE (older alpha binary)"
-    P3_TAMPER_REJECT="SKIP (older alpha binary)"
-    P3_STATUS="NOTICE"
-    P3_DETAIL="binary uses the older cookies.v1 format; upgrade to the current alpha for the DVE1 encrypted cookie vault"
   else
-    P3_STATUS="NOTICE"
-    P3_DETAIL="no cookie vault file written in ${PROF_DIR}"
+    P3_STATUS="FAIL"
+    P3_DETAIL="no encrypted cookie vault (cookies.v2) was written in the profile"
   fi
 else
   kill_tree "${RQ3_PID}"
   ACTIVE_SOCK=""
-  P3_STATUS="SKIP"
-  P3_DETAIL="headless daemon socket unavailable"
+  P3_STATUS="FAIL"
+  P3_DETAIL="the headless daemon did not open its socket within 2 s"
 fi
 echo "  -> ${P3_STATUS}: ${P3_DETAIL}"
 
 # ---------------------------------------------------------------------------
-# Proof 04: Post-Quantum TLS 1.3 + Composite Recipe + Wycheproof / NIST ACVP
+# Proof 04: Live Post-Quantum TLS 1.3 (X25519MLKEM768), only with --online
 # ---------------------------------------------------------------------------
-echo "[04-post-quantum] Running post-quantum TLS, composite recipe, and crypto vector checks..."
-P4_OK=1
 if [ "${ONLINE_MODE}" -eq 1 ]; then
+  echo "[04-post-quantum] Probing a live post-quantum TLS 1.3 handshake (X25519MLKEM768)..."
   probe_out="$("${REACH_BIN}" --probe-h3 "https://cloudflare.com/" 2>&1 || true)"
   case "${probe_out}" in
-    *X25519MLKEM768*|*MLKEM768*|*ML-KEM-768*)
-      P4_TLS_PQ="PASS (X25519MLKEM768)"
-      ;;
+    *X25519MLKEM768*|*MLKEM768*|*ML-KEM-768*) P4_TLS_PQ="X25519MLKEM768 (HTTP/3)" ;;
     *)
       probe_out="$("${REACH_BIN}" --probe-local "https://cloudflare.com/" 2>&1 || true)"
       case "${probe_out}" in
-        *X25519MLKEM768*|*MLKEM768*|*ML-KEM-768*) P4_TLS_PQ="PASS (X25519MLKEM768)" ;;
-        *) P4_TLS_PQ="WARN (probe did not report X25519MLKEM768)"; P4_OK=0 ;;
+        *X25519MLKEM768*|*MLKEM768*|*ML-KEM-768*) P4_TLS_PQ="X25519MLKEM768 (TLS over TCP)" ;;
+        *) P4_TLS_PQ="not negotiated" ;;
       esac
       ;;
   esac
+  if [ "${P4_TLS_PQ}" = "not negotiated" ]; then
+    P4_STATUS="FAIL"
+    P4_DETAIL="the live probe did not report an X25519MLKEM768 key exchange (is the network reachable?)"
+  else
+    P4_STATUS="PASS"
+    P4_DETAIL="live handshake negotiated ${P4_TLS_PQ}"
+  fi
 else
-  P4_TLS_PQ="SKIP (offline; pass --online)"
+  echo "[04-post-quantum] Skipped: the live post-quantum TLS probe needs the network (pass --online)."
+  P4_TLS_PQ="not run (offline)"
+  P4_STATUS="SKIP"
+  P4_DETAIL="offline run: the live TLS probe did not run; pass --online to run it"
 fi
-
-P4_RECIPE_PQ="Composite PQ (Ed25519 64B + NIST FIPS 205 SLH-DSA-SHA2-128s 7,856B)"
-
-if [ -n "${WYCHEPROOF_DIR}" ]; then
-  P4_WYCHEPROOF="SKIP (binary release; Wycheproof vectors run in CI on source builds)"
-fi
-
-if [ -n "${ACVP_DIR}" ]; then
-  P4_ACVP="SKIP (binary release; NIST ACVP vectors run in CI on source builds)"
-fi
-
-if [ "${P4_OK}" -eq 1 ]; then
-  P4_STATUS="PASS"
-  P4_DETAIL="PQ checks clean"
-else
-  P4_STATUS="WARN"
-  P4_DETAIL="one or more optional PQ/crypto checks reported warnings"
-fi
-echo "  -> ${P4_STATUS}: TLS=${P4_TLS_PQ}; Wycheproof=${P4_WYCHEPROOF}; ACVP=${P4_ACVP}"
+echo "  -> ${P4_STATUS}: TLS=${P4_TLS_PQ}"
 
 # ---------------------------------------------------------------------------
 # Proof 05: Headless Persistence, --mcp Fail-Closed (-32001) & .rqsp Snapshot
@@ -933,7 +935,7 @@ P5_SOCK2="${WORK_DIR}/p5b.sock"
 ACTIVE_SOCK="${P5_SOCK1}"
 ACTIVE_PROFILE="persist05"
 
-DOS_PAGES_DATA_DIR="${P5_DATA}" "${REACH_BIN}" serve --headless --profile persist05 --socket "${P5_SOCK1}" >"${WORK_DIR}/p5a.log" 2>&1 &
+REACH_QUANTUM_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --vault-key-fd 3 serve --headless --profile persist05 --socket "${P5_SOCK1}" 3<"${VERIFY_KEY_FILE}" >"${WORK_DIR}/p5a.log" 2>&1 &
 RQ5A_PID=$!
 SPAWNED_PIDS="${SPAWNED_PIDS} ${RQ5A_PID}"
 
@@ -944,14 +946,14 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 done
 
 if [ "${ready}" -eq 1 ]; then
-  DOS_PAGES_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --profile persist05 --socket "${P5_SOCK1}" open "${BENCH_URL}" >/dev/null 2>&1 || true
-  DOS_PAGES_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --profile persist05 --socket "${P5_SOCK1}" \
+  REACH_QUANTUM_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --profile persist05 --socket "${P5_SOCK1}" open "${BENCH_URL}" >/dev/null 2>&1 || true
+  REACH_QUANTUM_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --profile persist05 --socket "${P5_SOCK1}" \
     storage set --origin "https://verify.reach.local" --key "persist_key" --value "SURVIVED_RESTART_42" >/dev/null 2>&1 || true
-  DOS_PAGES_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --profile persist05 --socket "${P5_SOCK1}" session close >/dev/null 2>&1 || true
+  REACH_QUANTUM_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --profile persist05 --socket "${P5_SOCK1}" session close >/dev/null 2>&1 || true
   kill_tree "${RQ5A_PID}"
   ACTIVE_SOCK="${P5_SOCK2}"
 
-  DOS_PAGES_DATA_DIR="${P5_DATA}" "${REACH_BIN}" serve --headless --profile persist05 --socket "${P5_SOCK2}" >"${WORK_DIR}/p5b.log" 2>&1 &
+  REACH_QUANTUM_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --vault-key-fd 3 serve --headless --profile persist05 --socket "${P5_SOCK2}" 3<"${VERIFY_KEY_FILE}" >"${WORK_DIR}/p5b.log" 2>&1 &
   RQ5B_PID=$!
   SPAWNED_PIDS="${SPAWNED_PIDS} ${RQ5B_PID}"
   ready2=0
@@ -960,13 +962,13 @@ if [ "${ready}" -eq 1 ]; then
     sleep 0.1 2>/dev/null || sleep 1
   done
   if [ "${ready2}" -eq 1 ]; then
-    st_out="$(DOS_PAGES_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --profile persist05 --socket "${P5_SOCK2}" \
+    st_out="$(REACH_QUANTUM_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --profile persist05 --socket "${P5_SOCK2}" \
       storage get --origin "https://verify.reach.local" --key "persist_key" 2>&1 || true)"
     case "${st_out}" in
       *SURVIVED_RESTART_42*) P5_PERSIST="PASS (PID ${RQ5A_PID} -> ${RQ5B_PID})" ;;
       *) P5_PERSIST="FAIL (storage value missing after restart)" ;;
     esac
-    DOS_PAGES_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --profile persist05 --socket "${P5_SOCK2}" session close >/dev/null 2>&1 || true
+    REACH_QUANTUM_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --profile persist05 --socket "${P5_SOCK2}" session close >/dev/null 2>&1 || true
   else
     P5_PERSIST="FAIL (daemon #2 did not bind)"
   fi
@@ -975,14 +977,14 @@ if [ "${ready}" -eq 1 ]; then
 else
   kill_tree "${RQ5A_PID}"
   ACTIVE_SOCK=""
-  P5_PERSIST="SKIP (daemon unavailable)"
+  P5_PERSIST="FAIL (daemon #1 did not bind)"
 fi
 
 # --mcp --empty-grants fail-closed test (-32001 / DENIED)
 mcp_out="$(printf '%s\n%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"verify","version":"1.0"}}}' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"observe","arguments":{}}}' \
-  | DOS_PAGES_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --profile persist05 --mcp --mcp-profile default --empty-grants 2>&1 || true)"
+  | REACH_QUANTUM_DATA_DIR="${P5_DATA}" "${REACH_BIN}" --vault-key-fd 3 --profile persist05 --mcp --mcp-profile default --empty-grants 3<"${VERIFY_KEY_FILE}" 2>&1 || true)"
 case "${mcp_out}" in
   *-32001*|*DENIED*|*denied*) P5_MCP_DENY="PASS (-32001 DENIED)" ;;
   *) P5_MCP_DENY="FAIL (did not return -32001 DENIED)" ;;
@@ -997,13 +999,15 @@ if "${REACH_BIN}" snapshot-file save "${RQSP_OUT}" --html "${FIXTURES_DIR}/bench
   P5_RQSP_KB="$(bytes_to_kb "${RQSP_BYTES}")"
   RQSP_MAGIC="$(head -c 4 "${RQSP_OUT}" | tr -cd 'A-Za-z0-9')"
   if [ "${RQSP_MAGIC}" = "RQSP" ] && "${REACH_BIN}" snapshot-file open "${RQSP_OUT}" --json >"${WORK_DIR}/p5-rqsp-open.json" 2>&1; then
+    P5_RQSP="PASS (${P5_RQSP_KB} KB, magic=RQSP, reopened offline)"
     P5_DETAIL="rqsp=${P5_RQSP_KB} KB (magic=RQSP, verified offline open)"
   else
+    P5_RQSP="FAIL (saved, but the offline reopen failed)"
     P5_DETAIL="rqsp saved (${P5_RQSP_KB} KB) but offline open failed"
   fi
 else
-  P5_RQSP_KB="n/a (older alpha binary)"
-  P5_DETAIL="snapshot-file subcommand unavailable on this binary"
+  P5_RQSP="FAIL (snapshot-file save failed)"
+  P5_DETAIL="snapshot-file save failed"
 fi
 
 if [ "${CHROME_ENABLED}" -eq 1 ] && [ -f "${WORK_DIR}/chrome-p1-dom.html" ]; then
@@ -1011,15 +1015,14 @@ if [ "${CHROME_ENABLED}" -eq 1 ] && [ -f "${WORK_DIR}/chrome-p1-dom.html" ]; the
   P5_CHROME_SNAP_KB="$(bytes_to_kb "${CH_DOM_B}") KB (DOM HTML)"
 fi
 
-case "${P5_PERSIST}:${P5_MCP_DENY}" in
-  PASS*:PASS*) P5_STATUS="PASS" ;;
-  SKIP*:*) P5_STATUS="SKIP" ;;
+case "${P5_PERSIST}:${P5_MCP_DENY}:${P5_RQSP}" in
+  PASS*:PASS*:PASS*) P5_STATUS="PASS" ;;
   *) P5_STATUS="FAIL" ;;
 esac
-echo "  -> ${P5_STATUS}: persist=${P5_PERSIST}; mcp=${P5_MCP_DENY}; ${P5_DETAIL}"
+echo "  -> ${P5_STATUS}: persist=${P5_PERSIST}; mcp=${P5_MCP_DENY}; rqsp=${P5_RQSP}"
 
 # ---------------------------------------------------------------------------
-# Proof 06: Offline 25-Test Micro-Suite + Upstream WPT / Test262 Launchers
+# Proof 06: Offline 25-Test Micro-Suite
 # ---------------------------------------------------------------------------
 echo "[06-conformance] Running 25-test offline micro-suite..."
 SUITE_URL="file://${FIXTURES_DIR}/conformance/micro-suite.html"
@@ -1029,7 +1032,7 @@ P6_LOG="${WORK_DIR}/p6-console.log"
 ACTIVE_SOCK="${P6_SOCK}"
 ACTIVE_PROFILE="conf06"
 
-DOS_PAGES_DATA_DIR="${P6_DATA}" "${REACH_BIN}" serve --headless --profile conf06 --socket "${P6_SOCK}" >"${WORK_DIR}/p6-daemon.log" 2>&1 &
+REACH_QUANTUM_DATA_DIR="${P6_DATA}" "${REACH_BIN}" --vault-key-fd 3 serve --headless --profile conf06 --socket "${P6_SOCK}" 3<"${VERIFY_KEY_FILE}" >"${WORK_DIR}/p6-daemon.log" 2>&1 &
 RQ6_PID=$!
 SPAWNED_PIDS="${SPAWNED_PIDS} ${RQ6_PID}"
 
@@ -1040,16 +1043,16 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 done
 
 if [ "${ready}" -eq 1 ]; then
-  DOS_PAGES_DATA_DIR="${P6_DATA}" "${REACH_BIN}" --profile conf06 --socket "${P6_SOCK}" open "${SUITE_URL}" >/dev/null 2>&1 || true
-  DOS_PAGES_DATA_DIR="${P6_DATA}" "${REACH_BIN}" --profile conf06 --socket "${P6_SOCK}" wait "text:RQ_MICRO_SUITE" --timeout 5000 >/dev/null 2>&1 || true
-  DOS_PAGES_DATA_DIR="${P6_DATA}" "${REACH_BIN}" --profile conf06 --socket "${P6_SOCK}" console >"${P6_LOG}" 2>&1 || true
-  DOS_PAGES_DATA_DIR="${P6_DATA}" "${REACH_BIN}" --profile conf06 --socket "${P6_SOCK}" session close >/dev/null 2>&1 || true
+  REACH_QUANTUM_DATA_DIR="${P6_DATA}" "${REACH_BIN}" --profile conf06 --socket "${P6_SOCK}" open "${SUITE_URL}" >/dev/null 2>&1 || true
+  REACH_QUANTUM_DATA_DIR="${P6_DATA}" "${REACH_BIN}" --profile conf06 --socket "${P6_SOCK}" wait "text:RQ_MICRO_SUITE" --timeout 5000 >/dev/null 2>&1 || true
+  REACH_QUANTUM_DATA_DIR="${P6_DATA}" "${REACH_BIN}" --profile conf06 --socket "${P6_SOCK}" console >"${P6_LOG}" 2>&1 || true
+  REACH_QUANTUM_DATA_DIR="${P6_DATA}" "${REACH_BIN}" --profile conf06 --socket "${P6_SOCK}" session close >/dev/null 2>&1 || true
   kill_tree "${RQ6_PID}"
   ACTIVE_SOCK=""
 else
   kill_tree "${RQ6_PID}"
   ACTIVE_SOCK=""
-  DOS_PAGES_DATA_DIR="${P6_DATA}" "${REACH_BIN}" --screenshot "${WORK_DIR}/p6-suite.png" --console --scale 1 --width 1024 --height 600 "${SUITE_URL}" >"${P6_LOG}" 2>&1 || true
+  REACH_QUANTUM_DATA_DIR="${P6_DATA}" "${REACH_BIN}" --screenshot "${WORK_DIR}/p6-suite.png" --console --scale 1 --width 1024 --height 600 "${SUITE_URL}" >"${P6_LOG}" 2>&1 || true
 fi
 
 rq_line="$(sed -n 's/.*\(RQ_MICRO_SUITE [0-9]*\/[0-9]*[^"\\]*\).*/\1/p' "${P6_LOG}" | head -n 1 || true)"
@@ -1057,12 +1060,12 @@ if [ -n "${rq_line}" ]; then
   P6_RQ_MICRO="${rq_line}"
   case "${rq_line}" in
     *" 25/25 PASS"*) P6_STATUS="PASS"; P6_DETAIL="25/25 offline HTML/CSS/DOM/ES2024 checks passed" ;;
-    *) P6_STATUS="WARN"; P6_DETAIL="micro-suite partial: ${rq_line}" ;;
+    *) P6_STATUS="FAIL"; P6_DETAIL="micro-suite did not pass every check: ${rq_line}" ;;
   esac
 else
   P6_RQ_MICRO="no console output"
-  P6_STATUS="WARN"
-  P6_DETAIL="micro-suite did not emit RQ_MICRO_SUITE summary"
+  P6_STATUS="FAIL"
+  P6_DETAIL="micro-suite did not emit its RQ_MICRO_SUITE summary"
 fi
 
 if [ "${CHROME_ENABLED}" -eq 1 ]; then
@@ -1075,13 +1078,6 @@ if [ "${CHROME_ENABLED}" -eq 1 ]; then
   P6_CH_MICRO="${ch_line:-unavailable}"
 fi
 
-if [ -n "${WPT_DIR}" ]; then
-  P6_WPT_NOTE="supplied --wpt-dir=${WPT_DIR} (see docs/benchmarks.md)"
-fi
-
-if [ -n "${TEST262_DIR}" ]; then
-  P6_T262_NOTE="supplied --test262-dir=${TEST262_DIR}"
-fi
 echo "  -> ${P6_STATUS}: Reach=${P6_RQ_MICRO}; Chrome=${P6_CH_MICRO}"
 
 emit_reports
@@ -1089,3 +1085,9 @@ echo ""
 echo "=== Reports Written ==="
 echo "Markdown: ${OUT_MD}"
 echo "JSON:     ${OUT_JSON}"
+echo ""
+echo "Summary: ${SUMMARY}"
+if [ "${N_FAIL}" -gt 0 ]; then
+  exit 1
+fi
+exit 0

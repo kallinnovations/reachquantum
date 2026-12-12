@@ -10,7 +10,7 @@ TARGET_URL="${1:-file://${PACK_DIR}/fixtures/bench-dashboard.html}"
 OUT_PNG="${2:-${PWD}/reach-example-01.png}"
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rq-ex01.XXXXXX")"
-export DOS_PAGES_DATA_DIR="${WORK_DIR}/data"
+export REACH_QUANTUM_DATA_DIR="${WORK_DIR}/data"
 SOCK="${WORK_DIR}/daemon.sock"
 PROFILE="example01"
 

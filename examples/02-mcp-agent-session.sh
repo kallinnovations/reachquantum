@@ -6,7 +6,7 @@ set -euo pipefail
 
 REACH_BIN="${REACH_BIN:-reach-quantum}"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rq-ex02.XXXXXX")"
-export DOS_PAGES_DATA_DIR="${WORK_DIR}/data"
+export REACH_QUANTUM_DATA_DIR="${WORK_DIR}/data"
 SOCK="${WORK_DIR}/daemon.sock"
 PROFILE="example02"
 

@@ -11,7 +11,7 @@ FIXTURE_URL="file://${PACK_DIR}/fixtures/tab-forms.html"
 OUT_REC="${1:-${PWD}/reach-example-04.json}"
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rq-ex04.XXXXXX")"
-export DOS_PAGES_DATA_DIR="${WORK_DIR}/data"
+export REACH_QUANTUM_DATA_DIR="${WORK_DIR}/data"
 SOCK="${WORK_DIR}/daemon.sock"
 KEY_PREFIX="${WORK_DIR}/replay-pq"
 PROFILE="example04"
