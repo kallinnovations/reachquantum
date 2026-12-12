@@ -39,7 +39,7 @@ file from Kall Innovations, you MUST NOT:
 
 5. COMMERCIAL LICENSING (OFFLINE COMPOSITE-PQ `.rqlic`)
 Commercial licenses are issued by Kall Innovations as offline, cryptographically
-signed `.rqlic` files (`DOS-RQ-LICENSE-V1`, authenticated with both strict
+signed `.rqlic` files (authenticated with both strict
 Ed25519 and FIPS 205 SLH-DSA-SHA2-128s post-quantum signatures). Supply a
 commercial license via `--license <path.rqlic>` or by placing
 `reach-quantum.rqlic` in your Reach Quantum profile directory to override the
