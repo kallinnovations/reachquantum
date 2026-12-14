@@ -61,8 +61,9 @@ column with Chrome's own summary at the `results_url` above, where each test map
 
 ### wpt.fyi
 
-We are requesting that wpt.fyi register Reach Quantum as a results uploader. When our run is on wpt.fyi, this page will
-link to it there.
+We have asked wpt.fyi to register Reach Quantum as a results uploader
+([web-platform-tests/wpt.fyi#5415](https://github.com/web-platform-tests/wpt.fyi/issues/5415), 2026-12-14). When our
+run is on wpt.fyi, this page will link to it there.
 
 ### By directory
 
