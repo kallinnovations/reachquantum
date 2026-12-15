@@ -7,9 +7,8 @@ and the date of every number is stated.
 
 | | Result | Measured |
 |---|---|---|
-| **Web Platform Tests** (wpt.fyi front-page measure) | **2,088,600 of 2,283,257 subtests = 91.47%** | 2026-12-14, at the front page's own WPT revision |
-| **Test262** (JavaScript) | **52,316 of 53,180 applicable tests = 98.38%** (97.25% of all 53,795) | 2026-12-14, Apple M4 (macOS, arm64), no JIT |
-
+| **Web Platform Tests** (wpt.fyi front-page measure at WPT revision `3d7a5a5ccb`) | **2,088,600 of 2,283,257 subtests = 91.47%** | 2026-12-14, at the front page's own WPT revision |
+| **Test262** (JavaScript) | **52,316 of 53,180 applicable tests = 98.38%** (97.25% of all 53,795) | 2026-12-15, Alpha 2's code (commit `7d414e2cc1`), Linux x86_64, no JIT; the same on 2026-12-14, Apple M4 (macOS, arm64) |
 ## Web Platform Tests
 
 ### The measure
@@ -332,7 +331,8 @@ Every top-level WPT directory. Subtests are Chrome 159's executed count; passes 
 Reach Script, Reach Quantum's JavaScript engine, passes **52,316 of the 53,180 applicable Test262 tests (98.38%)**.
 Counted against all 53,795 tests, it is 97.25%.
 
-- **Measured:** 2026-12-14, on an Apple M4 (macOS 27, arm64).
+- **Measured:** 2026-12-15, on Alpha 2's code (commit `7d414e2cc1`), Linux x86_64. Every test has the same result as in
+  the 2026-12-14 run on an Apple M4 (macOS 27, arm64).
 - **No JIT:** Reach Script is an interpreter, with no just-in-time compiler. The score needs none.
 - **Corpus:** Test262 as vendored in WPT (`third_party/test262` at WPT revision 67903cd58b), 53,795 test files, including
   `staging/`. Every test runs in each mode its metadata requires (sloppy and strict).
@@ -342,4 +342,4 @@ Counted against all 53,795 tests, it is 97.25%.
 - **Not applicable:** 615 tests whose features are `SharedArrayBuffer` or `Atomics`. Reach Quantum does not expose shared
   memory between scripts, by design.
 
-_Last updated 2026-12-14._
+_Last updated 2026-12-15._
