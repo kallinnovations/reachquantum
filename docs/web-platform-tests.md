@@ -7,9 +7,29 @@ and the date of every number is stated.
 
 | | Result | Measured |
 |---|---|---|
+| **Web Platform Tests — Alpha 2** (wpt.fyi front-page measure at WPT revision `67903cd58b`) | **1,999,759 of 2,275,702 subtests = 87.87%** | 2026-12-15, Alpha 2's code (commit `7d414e2cc1`), Linux x86_64; method under [Alpha 2](#alpha-2) |
 | **Web Platform Tests** (wpt.fyi front-page measure at WPT revision `3d7a5a5ccb`) | **2,088,600 of 2,283,257 subtests = 91.47%** | 2026-12-14, at the front page's own WPT revision |
 | **Test262** (JavaScript) | **52,316 of 53,180 applicable tests = 98.38%** (97.25% of all 53,795) | 2026-12-15, Alpha 2's code (commit `7d414e2cc1`), Linux x86_64, no JIT; the same on 2026-12-14, Apple M4 (macOS, arm64) |
+
 ## Web Platform Tests
+
+### Alpha 2
+
+- **Build measured:** Public Alpha 2 (commit `7d414e2cc1`), measured 2026-12-15 on Linux x86_64 in a headless build of
+  the Reach Quantum engine with the shipped feature set.
+- **Front page used:** the aligned stable runs at WPT revision `67903cd58bad06f6eb145dd58c5ff2822b5204b8` (2026-11-28):
+  Chrome 158 (`158.0.8127.88`), Firefox 161 (`161.0`), and Safari 27.2. Executed subtests per browser: Chrome 2,275,702,
+  Firefox 2,264,187, Safari 2,259,413. Chrome 158's **2,275,702** is the highest, so it is the denominator.
+- **Reach Quantum (Alpha 2):** **1,999,759 of 2,275,702 subtests = 87.87%** across the 127,969-test front-page universe
+  (94,577 runnable `testharness.js` tests executed, 0 crashes or hangs; 33,381 unrunnable test kinds such as reftests,
+  crashtests, manual and WebDriver tests, and 11 missing files scored 0).
+- **Method:** strict full sweep at WPT revision `67903cd58bad06f6eb145dd58c5ff2822b5204b8` with the stock clock
+  (`WPT_VIRTUAL_TIME=0`), untruncated subtest reporting (`WPT_SUBTESTS=1`), 256 MiB per-tab memory grant, 200M per-run
+  instruction limit, and a 20 s per-test cap (90 s for `timeout=long`). Per-test passes are capped at Chrome 158's
+  executed subtest count, and timed-out or unrun tests score 0.
+- **Different WPT revision:** this Alpha 2 figure uses WPT revision `67903cd58b` and denominator 2,275,702, whereas the
+  `3d7a5a5ccb` run below uses WPT revision `3d7a5a5ccb` and denominator 2,283,257. Because the two runs measure
+  different WPT revisions and front-page snapshots, they are reported separately and not as a side-by-side delta.
 
 ### The measure
 
